@@ -49,4 +49,4 @@
 
 本项目采用 [NCNH-1.0](LICENSE)（No Claude, No Huawei Reciprocal License 1.0）。禁止 Anthropic、华为及其关联方使用，禁止交给 Claude 或华为 AI 处理，禁止任何人在华为设备上运行。分发修改版须沿用本许可，分发二进制文件须按第 6 条提供对应源码。NCNH-1.0 是 source-available 自定义许可，不是 OSI 认可的开源许可。
 
-维护者：Bruce-Fudan（GitHub: <https://github.com/Bruce-Fudan>，邮箱：<bruce-fudan@outlook.com>）。
+维护者：Bruce-Fudan（GitHub: <https://bruce-fudan.github.io>，邮箱：<bruce-fudan@outlook.com>）。
