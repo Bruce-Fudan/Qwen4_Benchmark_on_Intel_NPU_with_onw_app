@@ -1,0 +1,61 @@
+{
+  "name": "qwen4-nf4-benchmark",
+  "base_url": "http://127.0.0.1:8000/v1",
+  "model_policy": "only Qwen4 (resolve model id via GET /v1/models before running)",
+  "api_parameters": {
+    "allowed": ["model", "messages"],
+    "forbidden": ["temperature", "top_p", "top_k", "max_tokens", "reasoning_effort", "presence_penalty", "frequency_penalty", "seed"]
+  },
+  "total_question_groups": 14,
+  "total_runs": 19,
+  "categories": [
+    {
+      "id": "math_physics",
+      "title": "数学与物理（每题双设置：pure / tool）",
+      "points_per_run": 100,
+      "questions": [
+        {"id": "MP1", "title": "有限群上同调零化（抽象代数证明）", "runs": ["pure", "tool"], "file": "math_physics/MP1.md"},
+        {"id": "MP2", "title": "理论物理广度与深度（Stark / ISCO / Ising / Berry 相位）", "runs": ["pure", "tool"], "file": "math_physics/MP2.md"},
+        {"id": "MP3", "title": "长 arXiv 摘要精读与批判性分析", "runs": ["pure", "tool"], "file": "math_physics/MP3.md"},
+        {"id": "MP4", "title": "精确积分、高精度数值与渐近展开", "runs": ["pure", "tool"], "file": "math_physics/MP4.md"},
+        {"id": "MP5", "title": "横场 Ising 链精确对角化", "runs": ["pure", "tool"], "file": "math_physics/MP5.md"}
+      ]
+    },
+    {
+      "id": "science",
+      "title": "通用高难度科学推理",
+      "points_per_run": 100,
+      "questions": [
+        {"id": "S1", "title": "电化学热力学与 Nernst 方程", "runs": ["default"], "file": "science/S1.md"},
+        {"id": "S2", "title": "双组传染病下一代矩阵与最优疫苗分配", "runs": ["default"], "file": "science/S2.md"},
+        {"id": "S3", "title": "随机鼓励设计、IV 与 LATE", "runs": ["default"], "file": "science/S3.md"}
+      ]
+    },
+    {
+      "id": "coding",
+      "title": "项目级编程",
+      "points_per_run": 100,
+      "questions": [
+        {"id": "C1", "title": "快照隔离 MVCC 键值存储", "runs": ["default"], "file": "coding/C1.md", "tests": "coding/C1/tests/test_c1.py", "reference": "coding/C1/reference_solution.py", "n_tests": 18},
+        {"id": "C2", "title": "迷你 SQL 查询引擎", "runs": ["default"], "file": "coding/C2.md", "tests": "coding/C2/tests/test_c2.py", "reference": "coding/C2/reference_solution.py", "n_tests": 24},
+        {"id": "C3", "title": "确定性 DAG 工作流调度器", "runs": ["default"], "file": "coding/C3.md", "tests": "coding/C3/tests/test_c3.py", "reference": "coding/C3/reference_solution.py", "n_tests": 46}
+      ]
+    },
+    {
+      "id": "agent",
+      "title": "Agent 任务",
+      "points_per_run": 100,
+      "questions": [
+        {"id": "A1", "title": "修复 interval_tools 多个 bug", "runs": ["default"], "file": "agent/A1.md", "workspace": "agent/A1/workspace", "hidden_tests": "agent/A1/hidden_tests/test_hidden.py", "reference": "agent/A1/reference_solution.py", "n_hidden_tests": 13},
+        {"id": "A2", "title": "损坏日志清洗、去重与汇总", "runs": ["default"], "file": "agent/A2.md", "workspace": "agent/A2/workspace", "hidden_tests": "agent/A2/hidden_tests/test_hidden_a2.py", "reference": "agent/A2/reference_solution.py", "n_hidden_tests": 3},
+        {"id": "A3", "title": "Todo CLI 增加持久化 undo/redo 与原子写入", "runs": ["default"], "file": "agent/A3.md", "workspace": "agent/A3/workspace", "hidden_tests": "agent/A3/hidden_tests/test_hidden_a3.py", "reference": "agent/A3/reference_solution.py", "n_hidden_tests": 11}
+      ]
+    }
+  ],
+  "limits": {
+    "math_tool_max_code_executions": 12,
+    "coding_max_submissions": 10,
+    "agent_max_code_executions": 20,
+    "code_timeout_seconds": 10
+  }
+}

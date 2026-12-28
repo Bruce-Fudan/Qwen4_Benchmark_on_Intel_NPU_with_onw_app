@@ -1,0 +1,14 @@
+{
+  "run_id": "MP3_pure",
+  "qid": "MP3",
+  "category": "math_physics",
+  "setting": "pure",
+  "status": "completed",
+  "attempts": 1,
+  "last_attempt_dir": "results/runs/MP3_pure/attempts/attempt_01",
+  "error": null,
+  "finished_at": "2026-12-27T20:57:11+00:00",
+  "graded": false,
+  "grading_ledger": "results/grading/MP3.md",
+  "score": null
+}

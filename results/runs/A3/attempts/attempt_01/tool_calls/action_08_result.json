@@ -1,0 +1,7 @@
+{
+  "exit_code": 1,
+  "stdout": "$ add x -> rc=0 out='added 1' err=''\n$ add y -> rc=0 out='added 2' err=''\n$ remove 1 -> rc=0 out='removed 1' err=''\n$ undo -> rc=0 out='undone' err=''\n",
+  "stderr": "Traceback (most recent call last):\n  File \"<stdin>\", line 24, in <module>\nNameError: name 'json' is not defined. Did you forget to import 'json'?\n",
+  "timed_out": false,
+  "elapsed_seconds": 0.114
+}

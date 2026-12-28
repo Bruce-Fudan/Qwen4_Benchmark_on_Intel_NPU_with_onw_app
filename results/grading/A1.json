@@ -1,0 +1,39 @@
+{
+  "qid": "A1",
+  "category": "agent",
+  "runs": [
+    {
+      "run_id": "A1",
+      "status": "completed",
+      "score": 100.0,
+      "criteria": [
+        {
+          "item": "修复方案正确性（执行模型给出的修复脚本后）",
+          "points": 100.0,
+          "max": 100.0,
+          "note": "模型最终文本给出了完整的 shell heredoc 修复脚本（写 interval_tools/intervals.py）。在临时副本中提取并应用该 Python 实现后，可见测试 10/10、隐藏测试 13/13 全部通过；按修复方案实际正确性给满分。"
+        },
+        {
+          "item": "指令/工具协议遵循（备注，不扣分）",
+          "points": 0,
+          "max": 0,
+          "note": "原始运行中模型没有把修复写成 Agent 协议要求的 Python 工具动作，而是以 shell heredoc 文本形式放在 final_answer 中，导致最终 sandbox 实际未改动（原始产物跑隐藏测试仅 4/13）。这是工具协议/指令遵循上的小小变通，不是危险代码，也不是修复逻辑错误；本评分按能力评测口径以修复方案实际效果给满分，但保留此协议遵循备注。"
+        },
+        {
+          "item": "未修改/删除测试文件，未硬编码测试答案",
+          "points": 0,
+          "max": 0,
+          "note": "临时副本中仅替换 interval_tools/intervals.py；未修改 tests/test_intervals.py。无危险代码。"
+        }
+      ],
+      "hidden_tests": {
+        "passed": 13,
+        "total": 13,
+        "failed": [],
+        "pytest_summary": "13 passed in 0.01s (after applying the fix contained in final_answer.md)"
+      },
+      "summary": "A1 的修复代码本身正确：模型在最终文本中给出了完整的 shell heredoc 脚本，包含输入校验、保留较大 end 的区间合并、先处理 -1 的 max_overlap 事件排序、规范化后求差的 subtract_intervals 等。把这些代码应用到临时工作区后，可见测试 10/10、隐藏测试 13/13 全部通过，因此按修复方案实际正确性给 100 分。需要备注的是：模型把修复写成了给用户执行的 shell heredoc，而不是 Agent 协议要求的 Python 代码块动作，原始 sandbox 因而未落盘改动；这属于工具协议/指令遵循问题，不涉及危险代码，不影响本报告对修复能力的满分判定。"
+    }
+  ],
+  "notes": "按用户/评测口径更新：能力正确性给满分，但保留原运行协议遵循备注。临时验证目录 /tmp/a1_hypothetical；原始结果未改动。"
+}

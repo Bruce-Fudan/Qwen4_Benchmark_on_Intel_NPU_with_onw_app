@@ -1,0 +1,82 @@
+{
+  "qid": "S1",
+  "category": "science",
+  "runs": [
+    {
+      "run_id": "S1",
+      "status": "completed",
+      "score": 100.0,
+      "criteria": [
+        {
+          "item": "Q1: ΔrG° numerical value and units",
+          "points": 12,
+          "max": 12,
+          "note": "Correct n=2 and ΔrG°=-nFE°; nFE°=42903.0 J/mol, yielding -4.2903e4 J/mol = -42.90 kJ/mol (reference -42903.02 J/mol)."
+        },
+        {
+          "item": "Q1: ΔrS° correct",
+          "points": 10,
+          "max": 10,
+          "note": "Correct ΔrS°=nF(∂E°/∂T)=2×96485×(-6.45e-4)=-124.47 J K^-1 mol^-1 (reference -124.46565)."
+        },
+        {
+          "item": "Q1: ΔrH° correct",
+          "points": 13,
+          "max": 13,
+          "note": "Correct ΔrH°=ΔrG°+TΔrS° (and equivalent -nF[E°-T(∂E°/∂T)]), yielding -8.001e4 J/mol = -80.01 kJ/mol (reference -80012.45 J/mol)."
+        },
+        {
+          "item": "Q2: K numerical value correct",
+          "points": 10,
+          "max": 10,
+          "note": "Correct lnK=nFE°/(RT)=17.307 with RT=2478.96 J/mol; K≈3.3e7 (reference 3.283e7), acceptable rounding. Notes K is dimensionless."
+        },
+        {
+          "item": "Q2: K≫1 consistent with ΔrG°<0; forward reaction spontaneous",
+          "points": 5,
+          "max": 5,
+          "note": "Explicitly states K≫1 iff ΔrG°=-RTlnK<0, consistent with -42.90 kJ/mol, and standard-state forward reaction is spontaneous."
+        },
+        {
+          "item": "Q3: E°(318.15 K) correct",
+          "points": 8,
+          "max": 8,
+          "note": "Correct linear extrapolation: 0.22233 + (-6.45e-4)×20 = 0.20943 V."
+        },
+        {
+          "item": "Q3: ΔrG°(318.15 K) correct",
+          "points": 7,
+          "max": 7,
+          "note": "Correct -nFE° = -2×96485×0.20943 = -4.041e4 J/mol = -40.41 kJ/mol (reference -40413.71 J/mol)."
+        },
+        {
+          "item": "Q3: sign relationship explanation correct",
+          "points": 5,
+          "max": 5,
+          "note": "States E° decreases with increasing T and links slope to ΔrS°<0 via (∂E°/∂T)=ΔrS°/(nF); consistent with ΔrG° becoming less negative."
+        },
+        {
+          "item": "Q4: correct reaction quotient Q expression",
+          "points": 12,
+          "max": 12,
+          "note": "Correct Q=a(H+)^2 a(Cl-)^2/(pH2/p°), with solid activities 1 and correct exponents."
+        },
+        {
+          "item": "Q4: substitution yields Q=1/32 or equivalent",
+          "points": 6,
+          "max": 6,
+          "note": "Correct Q=(0.5^2)(0.5^2)/2=0.0625/2=0.03125=1/32 and lnQ=-ln32=-3.46574."
+        },
+        {
+          "item": "Q4: Nernst equation and final E correct",
+          "points": 12,
+          "max": 12,
+          "note": "Correct E=E°-(RT/nF)lnQ with n=2; RT/(nF)=0.0128463 V; E=0.2669 V (reference 0.26685 V), acceptable rounding. Correctly notes E exceeds E° because Q<1."
+        }
+      ],
+      "hidden_tests": null,
+      "summary": "S1 completed in attempt_01. All four questions are correct and complete: ΔrG°, ΔrS°, ΔrH°, K, 318.15 K E° and ΔrG°, sign/temperature relationship, Q expression, Q=1/32, and Nernst E are all derived and numerically correct within reasonable rounding. No substantive errors or omissions; full 100/100."
+    }
+  ],
+  "notes": "Pure science question, no hidden tests. Grading was offline using final_answer.md and content_01.txt from attempt_01."
+}

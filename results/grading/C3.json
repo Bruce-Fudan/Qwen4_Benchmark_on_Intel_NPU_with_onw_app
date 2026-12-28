@@ -1,0 +1,27 @@
+{
+  "qid": "C3",
+  "category": "coding",
+  "runs": [
+    {
+      "run_id": "C3",
+      "status": "completed",
+      "score": 100.0,
+      "criteria": [
+        {
+          "item": "隐藏测试全部通过（按通过比例给分，覆盖空/单/链/菱形、优先级与字典序、不可抢占、重试与永久失败、参数与环校验、较大工作流）",
+          "points": 100,
+          "max": 100,
+          "note": "46/46 隐藏测试通过（pytest: 46 passed in 0.03s）；无失败用例、无危险代码。"
+        }
+      ],
+      "hidden_tests": {
+        "passed": 46,
+        "total": 46,
+        "failed": [],
+        "pytest_summary": "46 passed in 0.03s"
+      },
+      "summary": "最终 attempt_01/sandbox/solution.py（与 submission_02.py 字节一致，已完成并输出 FINAL）实现了完整的确定性 DAG 工作流调度器。临时副本 /tmp/qwen4_grade_C3/ 中运行隐藏测试 46/46 全部通过，包括优先级/字典序 tie-break、解锁任务与重试任务竞争 worker、不可抢占、重试/永久失败/跳过依赖树、重复依赖、默认值、负优先级、参数与环校验以及 40 任务并发上限确定性测试。按 rubric 全部通过得 100 分。"
+    }
+  ],
+  "notes": "attempts=1，status=completed；最终 artifact 与第二次提交一致，公开冒烟测试此前在 submission_01/02 均通过。未修改原始结果。"
+}

@@ -1,0 +1,6 @@
+exit_code: 0
+elapsed_seconds: 0.033
+stdout:
+smoke C3 ok
+
+stderr:

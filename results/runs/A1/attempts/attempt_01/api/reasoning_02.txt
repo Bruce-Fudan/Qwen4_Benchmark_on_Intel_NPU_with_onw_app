@@ -1,0 +1,50 @@
+Let me write the fixed implementation.
+
+Key points:
+- validation: intervals must be iterable; each item length 2 sequence; endpoints numeric non-bool; start < end. Else ValueError.
+- merge: sort, merge overlapping/touching (s <= merged[-1][1] merges, i.e. s < merged[-1][1] or s == end). Actually touching merges: s <= current end.
+- total_length: use merged.
+- max_overlap: events with start before end at same point. Sort key (pos, -delta) i.e. start first. With delta +1 for start, -1 for end. Sort by (coord, delta desc?) We want starts processed before ends at same coordinate. So key = (coord, 0 if start else 1)? Using delta: start delta=1, end delta=-1; sorting key (coord, -delta) gives start (−1) before end (1). That's what's there. Wait but original code sorted with key lambda item: (item[0], -item[1]) — start has -1, end has 1, so starts first. That seems right... but the bug: cur could go negative? No. Hmm, the actual bug in max_overlap: it counts best after each event. For [(1,2),(2,3),(3,4)]: events (1,1),(2,-1),(2,1),(3,-1),(3,1),(4,-1) → sorted: (1,1),(2,1),(2,-1),(3,1),(3,-1),(4,-1). cur: 1,2,1,2,1,0 → best 2. But expected 1. So bug is start-before-end ordering. We want ends first at same coordinate: sort key (coord, delta) where end (-1) before start (+1). Then [(1,2),(2,3)]: (1,1),(2,-1),(2,1),(3,-1) → cur 1,0,1,0 → best 1. Good. And [(0,5),(1,2),(4,6)]: events (0,1),(1,1),(2,-1),(4,1),(5,-1),(6,-1) → cur 1,2,1,2,1,0 → best 2. Good. [(0,3),(1,4),(2,5)] → (0,1),(1,1),(2,1),... cur=3. Good.
+
+Better approach for max_overlap: use merged? No — merged loses count. Use sweep with ends first.
+
+Alternatively compute max_overlap via events sorted by (coord, delta).
+
+- subtract_intervals: merge base first, merge holes first, then sweep. Also result must be sorted disjoint non-touching — after subtracting merged holes, results are naturally disjoint; but need to drop zero-length? Since holes are half-open, (0,5)-(5,8) = (0,5) fine. Also result should exclude empty intervals (s < e). Also result should be normalized: pieces created never touch each other? Subtracting a hole from merged base creates gaps, so pieces are separated by holes with positive length. Fine.
+
+But careful: subtract of merged base and merged holes — could results touch? No, since separated by hole of positive length.
+
+Also base empty → []; holes empty → merge(base).
+
+Validation: also need to handle intervals not iterable → ValueError (TypeError if not iterable? spec says ValueError). Bool endpoints not allowed. Non-numeric (str) → ValueError.
+
+Also item length not 2 → ValueError. Item may be a sequence (list/tuple). If item isn't a sequence (e.g., int), `s, e = item` raises TypeError → convert to ValueError.
+
+Note: endpoints must be int or float, not bool. What about complex? Not numeric. Use numbers? Spec says int or float. I'll accept int/float but not bool. Maybe also accept anything that's not bool and is a Number... Keep it strict: isinstance(s, (int, float)) and not isinstance(s, bool). Hmm but tests might pass numpy? Not here. Keep strict but maybe allow numbers.Real excluding bool for generality. I'll allow int/float/numbers.Real non-bool.
+
+Also `_to_pairs` should convert to float for output? Test expects merge_intervals([(5,8),(1,4),(2,3)]) == [(1,4),(5,8)] — ints stay equal to floats anyway (1.0 == 1). But tuple comparison (1.0,4.0)==(1,4) is True. Either fine. Output as floats is fine, but to be safe output original numeric types? Equality holds anyway. I'll keep original values as-is to preserve types (avoids weird float repr). Actually safer: keep as given (int stays int) — equality with tuple works either way. But subtract test: subtract_intervals([(0,5),(3,8)],[(1,2)]) == [(0,1),(2,8)] — ints. Fine.
+
+Let me write validation function:
+
+```python
+import numbers
+
+def _validate_one(item):
+    if isinstance(item, (str, bytes)) or not isinstance(item, collections.abc.Iterable):
+        raise ValueError(...)
+    try:
+        s, e = item
+    except ValueError: raise ValueError
+    ...
+```
+Careful: unpacking a length-3 tuple raises ValueError "too many values" → we catch and raise ValueError anyway. But unpacking a non-iterable raises TypeError → convert.
+
+Also need `list(item)`? For generator items... fine.
+
+Also intervals itself: if not iterable → ValueError. Also intervals could be a str → ValueError.
+
+Write the code and run tests.
+
+For total_length: sum over merged.
+
+Let me write it.

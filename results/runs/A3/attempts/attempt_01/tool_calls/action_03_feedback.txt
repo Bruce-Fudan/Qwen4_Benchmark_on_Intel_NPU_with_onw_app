@@ -1,0 +1,6 @@
+exit_code: 0
+elapsed_seconds: 0.016
+stdout:
+written 6261
+
+stderr:

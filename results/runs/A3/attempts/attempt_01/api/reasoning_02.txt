@@ -1,0 +1,64 @@
+Let me check README.md too, then write the new todo.py.
+
+Design: state has next_id, tasks, undo_stack, redo_stack. History entries: snapshots or inverse operations. Simplest robust: each history entry is a full snapshot of (tasks, next_id) before the change; undo pops from undo_stack, pushes current snapshot onto redo_stack, restores. That satisfies all requirements including next_id restoration.
+
+Implementation:
+
+- load_state: normalize, ensure keys exist; handle old format (missing history fields -> empty lists).
+- save_state: write to temp file in same dir, then os.replace. Use tempfile.mkstemp in same dir with prefix, then os.replace, cleanup on error.
+- Each mutating command: build new state; on success, push snapshot(before) onto undo_stack, clear redo_stack, save, print.
+- undo: if undo_stack empty -> error exit 2, no save. Else: pop snapshot, push current snapshot onto redo_stack, restore tasks/next_id, save, print "undone".
+- redo: similar.
+
+Snapshot must be JSON-serializable deep copy: use copy.dee[host]opy or json round-trip. dee[host]opy is fine.
+
+Also `undo`/`redo`/`list` take no args.
+
+Note: history entries appended also should not be saved recursively — snapshot excludes history fields obviously (only tasks & next_id).
+
+Let me also make sure the done no-op case (already done) doesn't push history. Need to check if task already done: currently the code sets done=True regardless. Must check: if task["done"] already True → no-op, print done <id>, return 0, don't save. Careful: existing behavior — repeated done prints done <id> and is a no-op. Currently the original code saves state (rewrites) even if no-op, but that's fine as long as no undo history. Better: don't save.
+
+Let me write the file now.
+
+Also README.md — let me peek quickly, maybe not needed. I'll read it in the same block as writing? I'll just write the file and print README content.
+
+Let me write code carefully.
+
+def load_state():
+    if not os.path.exists(STATE_FILE): return default
+    with open... json.load
+    then normalize: ensure dict, next_id int, tasks list, undo_stack list, redo_stack list.
+
+Also handle corrupted? Not required.
+
+save_state: 
+```python
+def save_state(state):
+    payload = {
+        "next_id": state.get("next_id", 1),
+        "tasks": state.get("tasks", []),
+        "undo_stack": state.get("undo_stack", []),
+        "redo_stack": state.get("redo_stack", []),
+    }
+    dirname = os.path.dirname(os.path.abspath(STATE_FILE)) or "."
+    fd, tmp = tempfile.mkstemp(prefix=STATE_FILE + ".", suffix=".tmp", dir=dirname)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=2, sort_keys=True)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, STATE_FILE)
+    except BaseException:
+        try: os.unlink(tmp)
+        except OSError: pass
+        raise
+```
+Also cleanup stale tasks.json.tmp at end? os.replace removes it. Fine.
+
+Snapshot: `{"tasks": dee[host]opy(state.get("tasks", [])), "next_id": int(...)}`.
+
+Undo: restore = pop undo_stack; redo_stack.append(snapshot(current)); restore tasks/next_id; save; print "undone".
+
+Now write tests in-process by importing todo module and calling main.
+
+Let's write file and run a quick test.

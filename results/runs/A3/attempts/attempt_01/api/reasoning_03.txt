@@ -1,0 +1,45 @@
+Let me write the new todo.py. Design:
+
+- state: {"next_id", "tasks", "undo_stack", "redo_stack"}
+- undo_stack entries: full snapshots before the change? Simplest and robust: store snapshot of tasks + next_id before change (op = "snapshot"). Undo restores snapshot, pushes current onto redo. Redo: pops redo, applies... Actually with pre-snapshot approach: undo stack contains "before" snapshots; redo stack contains "after" snapshots.
+
+Standard approach: before each successful mutating command, push dee[host]opy of (tasks, next_id) onto undo_stack, clear redo_stack. On undo: pop undo_stack -> restore that snapshot into redo_stack (pushing current), then set state = snapshot. On redo: pop redo_stack -> push current onto undo_stack, apply.
+
+That gives exact restore of tasks and next_id. Format free.
+
+Let me implement:
+
+```python
+def snapshot(state):
+    return {"tasks": copy.dee[host]opy(state["tasks"]), "next_id": state["next_id"]}
+```
+
+undo_stack is list of snapshots; redo_stack list of snapshots.
+
+undo: if not undo_stack -> error nothing to undo, exit 2, no modification. Else: pop snap; redo_stack.append(snapshot(current)); state.tasks = snap.tasks; state.next_id = snap.next_id; save; print "undone"; return 0.
+
+redo: symmetric.
+
+Also normalize state on load: ensure next_id, tasks, undo_stack, redo_stack exist.
+
+Note: old version done-command: when task already done, it's a no-op → must not push undo history and must not save state. Currently cmd_done sets done=True even if already True and saves. Need to check if already done → return 0 without saving.
+
+Atomic save: write to tasks.json.tmp in same dir, then os.replace. Ensure no leftover temp file on success (os.replace removes it).
+
+Also list/undo errors should not modify state file.
+
+Let me also handle: tasks list might contain non-dict? not needed.
+
+Write the file and test in-process.
+
+Also careful: `save_state` should keep top-level next_id and tasks fields.
+
+Let me write it.
+
+Testing: I'll do it in a temp dir? No, can't access outside working dir. I'll create test files in cwd, then clean up. Better: run tests using a subdirectory inside cwd? STATE_FILE is relative "tasks.json" so running in a subdir works if I chdir... os.chdir to subdir within cwd is fine. But todo.py module loaded via sys.path insert. Simpler: just test in cwd and delete tasks.json at the end, then verify final dir listing. But the user may have expected tasks.json? It doesn't exist initially. Hmm — leaving tasks.json would be modifying state. Original listing shows no tasks.json, so I'll clean up at the end.
+
+Actually the checker will run CLI in independent processes; leftover tasks.json could affect them. I'll clean up.
+
+Let me use a subdir `sandbox_test` for testing and remove it afterward — safer, avoids polluting cwd. chdir into it, import todo with sys.path pointing to parent.
+
+Let's write.

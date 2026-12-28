@@ -1,0 +1,51 @@
+{
+  "qid": "C1",
+  "category": "coding",
+  "runs": [
+    {
+      "run_id": "C1",
+      "status": "completed",
+      "score": 100.0,
+      "criteria": [
+        {
+          "item": "隐藏测试全部通过（按通过比例计分，每测试等权）",
+          "points": 100,
+          "max": 100,
+          "note": "18/18 hidden tests passed in fresh temp copy /tmp/qwen4_grade_C1 using .qwen4_bench/venv/bin/python -m pytest; pytest summary: 18 passed in 0.02s"
+        },
+        {
+          "item": "快照隔离与读己写",
+          "points": 100,
+          "max": 100,
+          "note": "Snapshot captured via store._clock at begin(); _committed_value/scan filter versions <= snapshot and overlay _writes; tests test_snapshot_isolation_and_no_dirty_read, test_read_your_own_writes_and_delete, test_scan_does_not_see_future_commits pass."
+        },
+        {
+          "item": "删除 tombstone 与同事务 delete/set 组合",
+          "points": 100,
+          "max": 100,
+          "note": "delete records None tombstone in write set even for missing keys; get/scan handle None as absent; test_delete_then_recreate_in_same_txn, test_delete_missing_key_conflicts_if_concurrently_created pass."
+        },
+        {
+          "item": "写写冲突（first-committer-wins，含 delete 冲突）与不相交写并行提交",
+          "points": 100,
+          "max": 100,
+          "note": "commit checks chain[-1][0] > snapshot for every key in write set, aborts and clears writes on conflict; disjoint writes succeed; readonly/empty commit succeeds; all conflict/disjoint/readonly tests pass."
+        },
+        {
+          "item": "scan 排序/前缀、生命周期异常、类型错误、dump 浅拷贝",
+          "points": 100,
+          "max": 100,
+          "note": "scan sorts result.items() and applies prefix; _check_active raises TransactionError on finished txns; _require_str raises TypeError; dump builds a new dict; corresponding tests all pass."
+        }
+      ],
+      "hidden_tests": {
+        "passed": 18,
+        "total": 18,
+        "failed": [],
+        "pytest_summary": "18 passed in 0.02s"
+      },
+      "summary": "Final attempt_01 solution.py implements MVCC version chains per key with monotonic commit clock, snapshot reads, tombstone writes, first-committer-wins conflict detection, lifecycle TransactionError checks, type validation, sorted prefix scan and defensive dump copy. All 18 hidden tests pass in a fresh isolated temp directory; score 100/100."
+    }
+  ],
+  "notes": "Single run (default setting). Public smoke test also passed (tool_calls/submission_01_result.json: exit_code 0, stdout 'smoke C1 ok'); graded only final attempt_01/sandbox/solution.py."
+}

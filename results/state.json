@@ -1,0 +1,125 @@
+{
+  "status": "all_done",
+  "finished_at": "2026-12-28T05:06:04+00:00",
+  "model_id": "Qwen4-35B-A3B-nf4-onw",
+  "order": [
+    "MP1_pure",
+    "MP1_tool",
+    "MP2_pure",
+    "MP2_tool",
+    "MP3_pure",
+    "MP3_tool",
+    "MP4_pure",
+    "MP4_tool",
+    "MP5_pure",
+    "MP5_tool",
+    "S1",
+    "S2",
+    "S3",
+    "C1",
+    "C2",
+    "C3",
+    "A1",
+    "A2",
+    "A3"
+  ],
+  "runs": {
+    "MP1_pure": {
+      "status": "completed",
+      "final_attempt": "results/runs/MP1_pure/attempts/attempt_01",
+      "grading_ledger": "results/grading/MP1.md"
+    },
+    "MP1_tool": {
+      "status": "completed",
+      "final_attempt": "results/runs/MP1_tool/attempts/attempt_01",
+      "grading_ledger": "results/grading/MP1.md"
+    },
+    "MP2_pure": {
+      "status": "completed",
+      "final_attempt": "results/runs/MP2_pure/attempts/attempt_01",
+      "grading_ledger": "results/grading/MP2.md"
+    },
+    "MP2_tool": {
+      "status": "completed",
+      "final_attempt": "results/runs/MP2_tool/attempts/attempt_01",
+      "grading_ledger": "results/grading/MP2.md"
+    },
+    "MP3_pure": {
+      "status": "completed",
+      "final_attempt": "results/runs/MP3_pure/attempts/attempt_01",
+      "grading_ledger": "results/grading/MP3.md"
+    },
+    "MP3_tool": {
+      "status": "completed",
+      "final_attempt": "results/runs/MP3_tool/attempts/attempt_01",
+      "grading_ledger": "results/grading/MP3.md"
+    },
+    "MP4_pure": {
+      "status": "completed",
+      "final_attempt": "results/runs/MP4_pure/attempts/attempt_01",
+      "grading_ledger": "results/grading/MP4.md"
+    },
+    "MP4_tool": {
+      "status": "completed",
+      "final_attempt": "results/runs/MP4_tool/attempts/attempt_01",
+      "grading_ledger": "results/grading/MP4.md"
+    },
+    "MP5_pure": {
+      "status": "completed",
+      "final_attempt": "results/runs/MP5_pure/attempts/attempt_01",
+      "grading_ledger": "results/grading/MP5.md"
+    },
+    "MP5_tool": {
+      "status": "completed",
+      "final_attempt": "results/runs/MP5_tool/attempts/attempt_01",
+      "grading_ledger": "results/grading/MP5.md"
+    },
+    "S1": {
+      "status": "completed",
+      "final_attempt": "results/runs/S1/attempts/attempt_01",
+      "grading_ledger": "results/grading/S1.md"
+    },
+    "S2": {
+      "status": "completed",
+      "final_attempt": "results/runs/S2/attempts/attempt_01",
+      "grading_ledger": "results/grading/S2.md"
+    },
+    "S3": {
+      "status": "completed",
+      "final_attempt": "results/runs/S3/attempts/attempt_01",
+      "grading_ledger": "results/grading/S3.md"
+    },
+    "C1": {
+      "status": "completed",
+      "final_attempt": "results/runs/C1/attempts/attempt_01",
+      "grading_ledger": "results/grading/C1.md"
+    },
+    "C2": {
+      "status": "completed",
+      "final_attempt": "results/runs/C2/attempts/attempt_02",
+      "grading_ledger": "results/grading/C2.md"
+    },
+    "C3": {
+      "status": "completed",
+      "final_attempt": "results/runs/C3/attempts/attempt_01",
+      "grading_ledger": "results/grading/C3.md"
+    },
+    "A1": {
+      "status": "completed",
+      "final_attempt": "results/runs/A1/attempts/attempt_01",
+      "grading_ledger": "results/grading/A1.md"
+    },
+    "A2": {
+      "status": "completed",
+      "final_attempt": "results/runs/A2/attempts/attempt_01",
+      "grading_ledger": "results/grading/A2.md"
+    },
+    "A3": {
+      "status": "completed",
+      "final_attempt": "results/runs/A3/attempts/attempt_01",
+      "grading_ledger": "results/grading/A3.md"
+    }
+  },
+  "note": "Only the final successful attempt of each run is included in this public submission.",
+  "graded": false
+}

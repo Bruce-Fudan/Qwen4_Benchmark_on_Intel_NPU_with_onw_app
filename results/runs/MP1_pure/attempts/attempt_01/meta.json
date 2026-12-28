@@ -1,0 +1,13 @@
+{
+  "run_id": "MP1_pure",
+  "qid": "MP1",
+  "category": "math_physics",
+  "setting": "pure",
+  "status": "completed",
+  "error": "",
+  "api_calls": 1,
+  "code_turns": 0,
+  "latest_solution_syntax_ok": null,
+  "elapsed_seconds": 2060.412,
+  "finished_at": "2026-12-27T19:20:34+00:00"
+}

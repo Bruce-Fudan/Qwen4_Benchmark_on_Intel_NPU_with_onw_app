@@ -1,0 +1,7 @@
+{
+  "exit_code": 1,
+  "stdout": "$ '' -> rc=2 out='' err='error: missing command\\n'\n$ 'buy milk' -> rc=2 out='' err='error: unknown command buy\\n'\n$ 'walk dog' -> rc=2 out='' err='error: unknown command walk\\n'\n$ '' -> rc=2 out='' err='error: missing command\\n'\n$ '1' -> rc=2 out='' err='error: unknown command 1\\n'\n$ '1' -> rc=2 out='' err='error: unknown command 1\\n'\n$ '' -> rc=2 out='' err='error: missing command\\n'\n$ '2' -> rc=2 out='' err='error: unknown command 2\\n'\n$ '' -> rc=2 out='' err='error: missing command\\n'\n$ '' -> rc=2 out='' err='error: missing command\\n'\n$ '' -> rc=2 out='' err='error: missing command\\n'\n",
+  "stderr": "Traceback (most recent call last):\n  File \"<stdin>\", line 32, in <module>\nFileNotFoundError: [Errno 2] No such file or directory: 'tasks.json'\n",
+  "timed_out": false,
+  "elapsed_seconds": 0.101
+}

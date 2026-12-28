@@ -1,0 +1,15 @@
+All behaviors check out. Note: after 2 undos, next_id restored to 3 (snapshot before remove had next_id 3). Good — the requirement said "remove 后 undo，被删除的任务以原 id 恢复，且 next_id 恢复到移除前的值". Correct.
+
+Wait — one nuance: after undoing an `add`, the next add should reuse the id. Verified earlier (added 2 again).
+
+Also `done` no-op doesn't push history — verified (undo stack len 2 after add+done+noop).
+
+Now let's clean up the _test directory and verify the final todo.py file. Also double check atomic write doesn't leave tmp files, and that a failure doesn't modify the file. Also check that no leftover `__pycache__` in cwd root matters — probably fine but let me clean up _test dir and any pycache.
+
+Let me also update README to mention undo/redo (optional, harmless). Let me do a final read of todo.py and cleanup.
+
+One more consideration: `save_state` writes to `tasks.json.tmp` — spec mentions no leftover `tasks.json.tmp`. Confirmed files list only has tasks.json. But if the user runs in a directory where tasks.json doesn't exist... fine.
+
+Also should consider concurrency across processes — "可跨进程持久化" means persist across process invocations, which we do via file.
+
+Let me clean up and print final file.

@@ -1,0 +1,22 @@
+{
+  "model": "Qwen4-35B-A3B-nf4-onw",
+  "messages": [
+    {
+      "role": "system",
+      "content": "你是一位严谨的专家级研究助手。请严格遵循用户给出的格式与符号约定，给出清晰、可核查的关键推导、计算过程和最终答案。不要只给结论；如果某个事实或计算不确定，请明确说明，不要编造。对于分析类问题，请区分已论证的结论、假设与推测。\n\n请高效、果断地完成推理和作答，不要过度思考、反复自我怀疑或在备选路线之间来回切换：先选定一种最直接、标准的方法，然后沿该方法一次写完；不要列举或回试其他方案，不要重复验证已经确认无误的步骤，也不要推翻刚确定的做法。可以直接引用已知的标准定理、标准结论；编程或脚本任务中可以直接使用标准库已有功能，不必从头证明或重复推导基础结论。注意：在保持严谨和答案完整性的前提下，只省略重复探索，不省略必要的关键步骤与论证；一旦得到完整答案，立即输出最终回复并停止。"
+    },
+    {
+      "role": "user",
+      "content": "对 \\(a>0\\)，定义\n\\[\nF(a)=\\int_0^\\infty \\frac{x^2 e^{-a x}}{(x^2+2x+5)^2}\\,dx.\n\\]\n\n请完成：\n\n1. 求 \\(I=F(1)\\) 的精确闭式表达式。允许用指数积分函数\n   \\[\n   E_1(z)=\\int_z^\\infty \\frac{e^{-t}}{t}\\,dt\n   \\]\n   以及复数表示；但最终表达式必须化简为实数形式（或明确说明其实部为何等于自身）。\n2. 给出 \\(I=F(1)\\) 的数值，精确到至少 30 位有效数字。\n3. 给出 \\(F(2)\\) 的数值，精确到至少 30 位有效数字；并求 \\(a\\to+\\infty\\) 时 \\(F(a)\\) 的渐近展开，精确到 \\(a^{-6}\\) 项，即写成\n   \\[\n   F(a)=\\frac{c_3}{a^3}+\\frac{c_4}{a^4}+\\frac{c_5}{a^5}+\\frac{c_6}{a^6}+O(a^{-7}),\n   \\]\n   给出所有 \\(c_3,c_4,c_5,c_6\\) 的精确有理数。\n\n【如果你需要做数值或符号计算，可以在回复中只放一个 ```python 代码块，我来帮你运行并把原始结果贴回来；最终答案直接写成文字即可。】"
+    },
+    {
+      "role": "assistant",
+      "content": "下面给出精确化简与渐近系数。关于 30 位小数：我这里不执行代码，不能负责任地手写未核验的 30 位数字；按你给出的约定，下面只放一个可运行的 Python 代码块，运行后会直接打印 50 位字符串，足以截取至少 30 位有效数字。\n\n令  \n\\[\nx^2+2x+5=(x-r)(x-s),\\qquad r=-1+2i,\\quad s=-1-2i,\n\\]\n并作部分分式\n\\[\n\\frac{x^2}{(x^2+2x+5)^2}\n=\n\\frac{A}{x-r}+\\frac{B}{(x-r)^2}\n+\\frac{\\overline A}{x-s}+\\frac{\\overline B}{(x-s)^2},\n\\]\n其中\n\\[\nA=-\\frac{5i}{32},\\qquad B=\\frac{3+4i}{16}.\n\\]\n又\n\\[\n\\int_0^\\infty \\frac{e^{-ax}}{x-r}\\,dx\n=e^{-ar}E_1(-ar),\\qquad\n\\int_0^\\infty \\frac{e^{-ax}}{(x-r)^2}\\,dx\n=-\\frac1r-a e^{-ar}E_1(-ar),\n\\]\n因为 \\(\\Re(-ar)>0\\)。记\n\\[\nz=1-2i,\\qquad H_a=e^{az}E_1(az)=e^{a(1-2i)}E_1(a(1-2i)).\n\\]\n化简后得到实数形式\n\\[\n\\boxed{\nF(a)=-\\frac18-\\frac1{16}\\Re\\!\\left(\\left[6a+(5+8a)i\\right]H_a\\right)\n}\n\\]\n其中显式取 \\(\\Re\\) 已保证结果为实数。特别地，对 \\(a=1\\)，\n\\[\n\\boxed{\nI=F(1)\n=-\\frac18-\\frac1{16}\\Re\\!\\left((6+13i)\\,e^{1-2i}E_1(1-2i)\\right)\n}\n\\]\n等价地，若 \\(H_1=u+iv\\)，则\n\\[\nI=-\\frac18-\\frac38\\,u+\\frac{13}{16}\\,v .\n\\]\n\n对 \\(F(2)\\)，\n\\[\nF(2)=-\\frac18-\\frac1{16}\\Re\\!\\left((12+21i)\\,e^{2-4i}E_1(2-4i)\\right).\n\\]\n\n渐近展开：令\n\\[\ng(x)=\\frac{x^2}{(x^2+2x+5)^2}=\\sum_{n\\ge0} b_nx^n,\n\\]\n则\n\\[\nF(a)=\\sum_{n\\ge0} b_n\\frac{n!}{a^{n+1}}.\n\\]\n展开到所需阶：\n\\[\nb_2=\\frac1{25},\\quad b_3=-\\frac4{125},\\quad b_4=\\frac2{625},\\quad b_5=\\frac{28}{3125}.\n\\]\n因此\n\\[\n\\boxed{\nF(a)=\\frac{2}{25a^3}-\\frac{24}{125a^4}\n+\\frac{48}{625a^5}+\\frac{672}{625a^6}+O(a^{-7})\n}\n\\]\n即\n\\[\n\\boxed{c_3=\\frac2{25},\\quad c_4=-\\frac{24}{125},\\quad c_5=\\frac{48}{625},\\quad c_6=\\frac{672}{625}.}\n\\]\n\n运行下面代码可得到所需的 30 位以上数值输出：\n```python\nfrom mpmath import mp, mpf, exp, re, I, E1, nstr\nfrom fractions import Fraction\nimport math\n\nmp.dps = 80\n\nz = mpf(1) - 2*I\nr = mpf(-1) + 2*I\ns = mpf(-1) - 2*I\n\n# Partial-fraction coefficients, included as an independent check.\nA = -2*r*s/(r - s)**3\nB = r*r/(r - s)**2\n\ndef H(a):\n    a = mpf(a)\n    return exp(a*z) * E1(a*z)\n\ndef F_formula(a):\n    a = mpf(a)\n    K = 6*a + (5 + 8*a)*I\n    return mpf(-1)/8 - re(K * H(a))/16\n\ndef F_partial_check(a):\n    a = mpf(a)\n    I1 = exp(-a*r) * E1(-a*r)\n    I2 = -1/r - a*I1\n    return 2*re(A*I1 + B*I2)\n\nfor a in (1, 2):\n    val = F_formula(a)\n    print(f\"F({a}) = {nstr(val, 50, strip_zeros=False)}\")\n    print(f\"  partial-fraction check difference = {nstr(val - F_partial_check(a), 30, strip_zeros=False)}\")\n\n# Exact asymptotic coefficients.\nD = [Fraction(25), Fraction(20), Fraction(14), Fraction(4), Fraction(1)]  # coefficients of (5+2x+x^2)^2\nb = [Fraction(0)] * 6\nfor n in range(2, 6):\n    val = Fraction(1) if n == 2 else Fraction(0)\n    for k in range(1, min(4, n) + 1):\n        val -= D[k] * b[n - k]\n    b[n] = val / D[0]\n\nfor n in range(2, 6):\n    c = math.factorial(n) * b[n]\n    print(f\"c_{n+1} = {c}\")\n```"
+    },
+    {
+      "role": "user",
+      "content": "exit_code: 1\nelapsed_seconds: 0.212\nstdout:\n\nstderr:\nTraceback (most recent call last):\n  File \"<stdin>\", line 1, in <module>\nImportError: cannot import name 'I' from 'mpmath' ([home]/.venv/lib/python3.14/site-packages/mpmath/__init__.py)\n"
+    }
+  ],
+  "stream": true
+}

@@ -1,0 +1,19 @@
+exit_code: 1
+elapsed_seconds: 0.101
+stdout:
+$ '' -> rc=2 out='' err='error: missing command\n'
+$ 'buy milk' -> rc=2 out='' err='error: unknown command buy\n'
+$ 'walk dog' -> rc=2 out='' err='error: unknown command walk\n'
+$ '' -> rc=2 out='' err='error: missing command\n'
+$ '1' -> rc=2 out='' err='error: unknown command 1\n'
+$ '1' -> rc=2 out='' err='error: unknown command 1\n'
+$ '' -> rc=2 out='' err='error: missing command\n'
+$ '2' -> rc=2 out='' err='error: unknown command 2\n'
+$ '' -> rc=2 out='' err='error: missing command\n'
+$ '' -> rc=2 out='' err='error: missing command\n'
+$ '' -> rc=2 out='' err='error: missing command\n'
+
+stderr:
+Traceback (most recent call last):
+  File "<stdin>", line 32, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: 'tasks.json'

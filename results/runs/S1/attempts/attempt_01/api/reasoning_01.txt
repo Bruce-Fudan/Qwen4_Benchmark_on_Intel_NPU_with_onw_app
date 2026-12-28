@@ -1,0 +1,88 @@
+We need to compute.
+
+n = 2, F = 96485, E° = 0.22233 V.
+
+ΔrG° = -nFE° = -2 × 96485 × 0.22233 = ?
+
+96485 × 0.22233 = ?
+96485 × 0.2 = 19297
+96485 × 0.02 = 1929.70
+96485 × 0.002 = 192.970
+96485 × 0.0003 = 28.9455
+96485 × 0.00003 = 2.89455
+
+Sum: 19297 + 1929.70 = 21226.70; +192.970 = 21419.67; +28.9455 = 21448.6155; +2.89455 = 21451.51005.
+
+So ×2 = 42903.02 J/mol. ΔrG° = -42.903 kJ/mol ≈ -42.90 kJ/mol.
+
+ΔrS° = nF (�E°/�T)_p = 2 × 96485 × (-6.45e-4) = 192970 × (-6.45e-4) = -124.4656... Let's compute: 192970 × 6.45e-4 = 192970 × 0.000645 = 124.46565. So ΔrS° = -124.47 J/(mol·K).
+
+ΔrH° = ΔrG° + TΔrS° = -42903.02 + 298.15 × (-124.4656) = -42903.02 - 37109.39...
+
+298.15 × 124.4656 = 124.4656 × 300 = 37339.68, minus 124.4656 × 1.85 = 230.2613. So 37339.68 - 230.26 = 37109.42.
+
+ΔrH° = -42903.02 - 37109.42 = -80012.4 J/mol ≈ -80.01 kJ/mol.
+
+Alternatively ΔrH° = -nF[E° - T(�E°/�T)_p]... Actually ΔG = -nFE, ΔS = nF dE/dT, ΔH = -nFE + T nF dE/dT = -nF[E - T dE/dT]. Compute: E - T dE/dT = 0.22233 - 298.15×(-6.45e-4) = 0.22233 + 0.19230675 = 0.41463675. ×(-192970) = -80012.4 J. Yes matches.
+
+2. K: ln K = -ΔG°/(RT) = nFE°/(RT) = 42903.02/(8.314462618 × 298.15).
+
+RT = 8.314462618 × 298.15 = 2478.96... compute: 8.314462618 × 300 = 2494.3388, minus 8.314462618×1.85 = 15.3818. So 2494.3388 - 15.3818 = 2478.957 J/mol.
+
+ln K = 42903.02 / 2478.957 = 17.307... compute: 2478.957 × 17 = 42142.27; remainder 760.75; /2478.957 = 0.3069. So ln K = 17.3069.
+
+K = e^{17.3069}. e^17 = 2.4155e7. e^0.3069 = 1.3593. So K = 3.283e7. Let's be more precise: e^17 = 24154952.75. ×1.3593 = 3.2834e7. So K ≈ 3.28 × 10^7.
+
+Actually the reaction as written has K = a(H+)^2 a(Cl-)^2 (p/p°)^{-1}... K = (a_H+)^2 (a_Cl-)^2 / (p_H2/p°). Anyway large K, consistent with negative ΔG°, spontaneous forward reaction under standard conditions.
+
+3. At 318.15 K: E°(318.15) = 0.22233 + (-6.45e-4)(20) = 0.22233 - 0.0129 = 0.20943 V.
+
+Wait: dE/dT negative → E decreases with T. ΔrS° negative → consistent (dE/dT = ΔS/nF < 0).
+
+ΔrG°(318.15) = -nF E = -2 × 96485 × 0.20943 = -192970 × 0.20943 = ?
+
+192970 × 0.2 = 38594; ×0.009 = 1736.73; ×0.0004 = 77.188; ×0.00003 = 5.7891. Sum: 38594 + 1736.73 = 40330.73; + 77.188 = 40407.918; + 5.7891 = 40413.71. So ΔG° = -40413.7 J ≈ -40.41 kJ/mol.
+
+Note: If ΔS assumed constant, ΔG would... Actually linear E gives ΔH constant approx.
+
+4. Actual EMF: Nernst. Cell reaction: H2 + 2AgCl → 2H+ + 2Cl- + 2Ag. Q = a(H+)^2 a(Cl-)^2 / (p_H2/p°). Solids activity 1.
+
+a(H+)=a(Cl-)=0.5 → a(H+)^2 a(Cl-)^2 = (0.5)^2 (0.5)^2 = 0.0625. p_H2/p° = 2.
+
+Q = 0.0625/2 = 0.03125.
+
+E = E° - (RT/nF) ln Q. RT/nF = 2478.957/192970 = 0.0128463 V.
+
+ln Q = ln 0.03125 = ln(3.125e-2) = ln 3.125 - ln 100... Actually ln 0.03125 = ln(1/32) = -ln32 = -3.4657359.
+
+E = 0.22233 - 0.0128463 × (-3.4657359) = 0.22233 + 0.044522 = 0.266852 V ≈ 0.2669 V.
+
+Compute 0.0128463 × 3.4657359 = 0.044523. Let's compute: 3.4657359 × 0.01 = 0.034657359; ×0.0028463 = 0.009864... 3.4657359 × 0.002 = 0.00693147; ×0.0008 = 0.00277259; ×0.0000463 = 0.00016047. Sum: 0.00693147+0.00277259+0.00016047 = 0.00986453. Total: 0.034657359 + 0.00986453 = 0.04452189. So E = 0.22233 + 0.04452 = 0.26685 V.
+
+So E ≈ 0.2669 V.
+
+Also note the "standard hydrogen electrode potential taken as 0" — irrelevant; just cell voltage.
+
+Let me present carefully.
+
+Also for part 2: mention K dimensionless, defined with standard states. K ≈ 3.3×10^7 >> 1 consistent with ΔG° < 0, forward reaction spontaneous under standard conditions.
+
+Note the caveat: K large means at equilibrium products dominate; under standard conditions (all activities 1, p=1 bar) ΔG° = -RT ln K < 0 so forward is spontaneous.
+
+Let me also double-check ΔS: ΔrS° = nF(�E/�T)_p = 2×96485×(-6.45e-4) = -124.47 J K^-1 mol^-1.
+
+Also might mention ΔH via Gibbs-Helmholtz.
+
+Present final answer.
+
+Let me double check e^17.3069 computation more precisely. ln K = 17.30688? Compute 42903.02/2478.9566.
+
+2478.9566 × 17.3 = 42885.95. Remainder: 42903.02 - 42885.95 = 17.07. 17.07/2478.9566 = 0.006886. So ln K = 17.306886.
+
+K = exp(17.306886). ln(10) = 2.302585. 17.306886/2.302585 = 7.5164. So K = 10^7.5164 = 10^0.5164 × 10^7 = 3.284×10^7. 10^0.5164: 10^0.5 = 3.16228, 10^0.0164 = 1.0385. → 3.285. So K ≈ 3.28×10^7.
+
+Good.
+
+Also might state E°(318.15) = 0.20943 V, and note ΔrG°(318.15) = -40.41 kJ/mol; also using ΔG(T) = ΔH - TΔS with constant ΔH = -80.01, ΔS = -124.47: ΔG = -80012 + 318.15×124.4656 = -80012 + 39598.7 = -40413.3. Consistent (since linear E). Good — 318.15 × 124.4656 = 124.4656 × 318 = 39580.06 + 124.4656×0.15 = 18.67 → 39598.73. So ΔG = -40413.6 J. Matches -40413.7. Good.
+
+Write up.

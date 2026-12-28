@@ -1,0 +1,106 @@
+{
+  "qid": "S2",
+  "category": "science",
+  "runs": [
+    {
+      "run_id": "S2",
+      "status": "completed",
+      "score": 100.0,
+      "criteria": [
+        {
+          "item": "Q1: 下一代矩阵 M = [[1.5, 0.5], [1, 1]]",
+          "points": 6,
+          "max": 6,
+          "note": "final_answer.md L3-13: 正确写出 M_ij = beta D C_ji, beta D=0.5, M=0.5*C^T=[[1.5,0.5],[1,1]]，列和/列含义解释正确。"
+        },
+        {
+          "item": "Q1: R0 = 2",
+          "points": 5,
+          "max": 5,
+          "note": "L15-18: 特征多项式 lambda^2-2.5lambda+1=0，特征值 2, 0.5，R0=rho(M)=2。"
+        },
+        {
+          "item": "Q1: 右特征向量 (1,1)/sqrt2，早期两组各 50%",
+          "points": 7,
+          "max": 7,
+          "note": "L20-21, L28: r ∝ (1,1)^T（未归一化但方向正确，等价于 (1,1)/sqrt2），正确解释为指数增长早期的稳定感染结构 I1:I2=1:1，各占 50%。"
+        },
+        {
+          "item": "Q1: 左特征向量 (2,1)/sqrt5，青年生殖价值更高（约 2:1）",
+          "points": 7,
+          "max": 7,
+          "note": "L23-24, L29: w ∝ (2,1)^T（方向正确，等价于 (2,1)/sqrt5），正确解释为生殖价值，w1:w2=2:1，青年组更高，并指出应优先青年。未反转含义。"
+        },
+        {
+          "item": "Q2: 均匀完美疫苗接种阈值 v = 1 - 1/R0 = 1/2",
+          "points": 10,
+          "max": 10,
+          "note": "L35-36: Reff=(1-v)rho(M)=2(1-v)<=1，得 v>=1/2=50%，并给出 1-1/R0 公式。"
+        },
+        {
+          "item": "Q2: 总接种人数 1500",
+          "points": 5,
+          "max": 5,
+          "note": "L37: 0.5*3000=1500（青年 500 + 老年 1000），正确。"
+        },
+        {
+          "item": "Q3: 边界方程 1 - (3/2)s1 - s2 + s1 s2 = 0",
+          "points": 8,
+          "max": 8,
+          "note": "L45-48: 由 det(I - diag(s)M)=0 得 1.5 s1 + s2 - s1 s2 <= 1，即等价边界 1 - 1.5 s1 - s2 + s1 s2 = 0；并给出 s2=(1-1.5 s1)/(1-s1)。"
+        },
+        {
+          "item": "Q3: 最优 s1=0, s2=1，即 v1=1, v2=0",
+          "points": 12,
+          "max": 12,
+          "note": "L51-56: 将 s2 代入目标函数求导 f'(s1)=1000[1-1/(1-s1)^2]<=0，单调递减，取最小 s1=0 得 s2=1，故 v1=1, v2=0；并用 Reff=1 验证。"
+        },
+        {
+          "item": "Q3: 总接种人数 1000（占总人口 1/3）",
+          "points": 5,
+          "max": 5,
+          "note": "L56: 总接种 1000 人 = 33.3% 总人口，正确。"
+        },
+        {
+          "item": "Q3: 最优性导数/端点论证及更省疫苗的解释",
+          "points": 5,
+          "max": 5,
+          "note": "L51-54 导数单调性论证；L60-62 一阶边际分析（b1:b2=4:1）并解释青年生殖价值高且人均感染压力高；与均匀接种 1500 比较省 500 支（-33%）。"
+        },
+        {
+          "item": "Q4: 约束 s_i = 1 - 0.8 v_i >= 0.2 与边界关系",
+          "points": 6,
+          "max": 6,
+          "note": "L66-68: 正确写出 s_i=1-0.8 v_i∈[0.2,1]，判据 1.5 s1+s2-s1 s2<=1 不变，目标 Cost=1.25[3000-(1000s1+2000s2)]。"
+        },
+        {
+          "item": "Q4: 最优 s1=0.2, s2=0.875，即 v1=1, v2=5/32",
+          "points": 10,
+          "max": 10,
+          "note": "L70-72: 取 s1 下界 0.2，解得 s2=0.875，v1=1，v2=5/32=0.15625；L76 用特征值 1, 0.175 验证 Reff=1。"
+        },
+        {
+          "item": "Q4: 总接种人数 1312.5（43.75%）",
+          "points": 7,
+          "max": 7,
+          "note": "L74: 1000+312.5=1312.5 人，占 43.75%，正确（并注明连续模型需向上取整 1313 人）。"
+        },
+        {
+          "item": "Q4: 均匀接种 v=0.625、总人数 1875（62.5%）",
+          "points": 5,
+          "max": 5,
+          "note": "L78-80: 由 (1-0.8v)<=0.5 得 v>=0.625，总人数 1875（62.5%），正确。"
+        },
+        {
+          "item": "Q4: 比较说明",
+          "points": 2,
+          "max": 2,
+          "note": "L82: 比较 1312.5 vs 1875，节省 562.5 支（约 30%），并解释效力限制使两组 s_i 不低于 0.2、最优仍先全接种青年再用老年补足。"
+        }
+      ],
+      "hidden_tests": null,
+      "summary": "Run S2 completed (attempt_01, 1 API call, no tools). Final answer in final_answer.md matches api/content_01.txt byte-for-byte. All four parts are fully correct and well derived: M=[[1.5,0.5],[1,1]], R0=2, right eigenvector (1,1) with 50/50 early infection split, left eigenvector (2,1) with youth reproductive value 2x; uniform perfect vaccine v=1/2, 1500 vaccinated; perfect-vaccine optimal allocation v1=1, v2=0, 1000 (33.3%) with derivative proof and marginal explanation; e=0.8 optimum v1=1, v2=5/32, 1312.5 (43.75%) vs uniform v=0.625, 1875 (62.5%), saving 562.5 (30%), with verification Reff=1. No rubric deductions; score 100."
+    }
+  ],
+  "notes": "Pure LLM run (tool_policy: no tools), status completed, single attempt. All numerical answers match the reference within exact values; eigenvectors given in proportional form (up to normalization), which is acceptable. No truncation (final_answer.md == content_01.txt, 6041 bytes)."
+}

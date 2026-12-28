@@ -1,0 +1,82 @@
+exit_code: 0
+elapsed_seconds: 0.049
+stdout:
+$ list -> rc=0 out='empty' err=''
+$ add buy milk -> rc=0 out='added 1' err=''
+$ add walk dog -> rc=0 out='added 2' err=''
+$ list -> rc=0 out='1 [ ] buy milk\n2 [ ] walk dog' err=''
+$ done 1 -> rc=0 out='done 1' err=''
+$ done 1 -> rc=0 out='done 1' err=''
+$ list -> rc=0 out='1 [x] buy milk\n2 [ ] walk dog' err=''
+$ remove 2 -> rc=0 out='removed 2' err=''
+$ list -> rc=0 out='1 [x] buy milk' err=''
+$ undo -> rc=0 out='undone' err=''
+$ list -> rc=0 out='1 [x] buy milk\n2 [ ] walk dog' err=''
+state: {
+  "next_id": 3,
+  "redo_stack": [
+    {
+      "next_id": 3,
+      "tasks": [
+        {
+          "done": true,
+          "id": 1,
+          "text": "buy milk"
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "done": true,
+      "id": 1,
+      "text": "buy milk"
+    },
+    {
+      "done": false,
+      "id": 2,
+      "text": "walk dog"
+    }
+  ],
+  "undo_stack": [
+    {
+      "next_id": 1,
+      "tasks": []
+    },
+    {
+      "next_id": 2,
+      "tasks": [
+        {
+          "done": false,
+          "id": 1,
+          "text": "buy milk"
+        }
+      ]
+    },
+    {
+      "next_id": 3,
+      "tasks": [
+        {
+          "done": false,
+          "id": 1,
+          "text": "buy milk"
+        },
+        {
+          "done": false,
+          "id": 2,
+          "text": "walk dog"
+        }
+      ]
+    }
+  ]
+}
+$ undo -> rc=0 out='undone' err=''
+$ list -> rc=0 out='1 [ ] buy milk\n2 [ ] walk dog' err=''
+$ undo -> rc=0 out='undone' err=''
+$ undo -> rc=0 out='undone' err=''
+$ redo -> rc=0 out='redone' err=''
+$ redo -> rc=0 out='redone' err=''
+$ redo -> rc=0 out='redone' err=''
+files: ['tasks.json']
+
+stderr:

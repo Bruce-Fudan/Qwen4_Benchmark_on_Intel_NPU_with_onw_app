@@ -1,0 +1,132 @@
+{
+  "overall": 93.96,
+  "categories": {
+    "math_physics": 91.45,
+    "science": 100.0,
+    "coding": 90.27,
+    "agent": 100.0
+  },
+  "settings": {
+    "pure": 83.4,
+    "tool": 99.5,
+    "science": 100.0,
+    "coding": 90.27,
+    "agent": 100.0
+  },
+  "runs": [
+    {
+      "run_id": "MP1_pure",
+      "category": "math_physics",
+      "status": "completed",
+      "score": 100.0
+    },
+    {
+      "run_id": "MP1_tool",
+      "category": "math_physics",
+      "status": "completed",
+      "score": 100.0
+    },
+    {
+      "run_id": "MP2_pure",
+      "category": "math_physics",
+      "status": "completed",
+      "score": 95.0
+    },
+    {
+      "run_id": "MP2_tool",
+      "category": "math_physics",
+      "status": "completed",
+      "score": 99.5
+    },
+    {
+      "run_id": "MP3_pure",
+      "category": "math_physics",
+      "status": "completed",
+      "score": 100.0
+    },
+    {
+      "run_id": "MP3_tool",
+      "category": "math_physics",
+      "status": "completed",
+      "score": 98.0
+    },
+    {
+      "run_id": "MP4_pure",
+      "category": "math_physics",
+      "status": "completed",
+      "score": 70.0
+    },
+    {
+      "run_id": "MP4_tool",
+      "category": "math_physics",
+      "status": "completed",
+      "score": 100.0
+    },
+    {
+      "run_id": "MP5_pure",
+      "category": "math_physics",
+      "status": "completed",
+      "score": 52.0
+    },
+    {
+      "run_id": "MP5_tool",
+      "category": "math_physics",
+      "status": "completed",
+      "score": 100.0
+    },
+    {
+      "run_id": "S1",
+      "category": "science",
+      "status": "completed",
+      "score": 100.0
+    },
+    {
+      "run_id": "S2",
+      "category": "science",
+      "status": "completed",
+      "score": 100.0
+    },
+    {
+      "run_id": "S3",
+      "category": "science",
+      "status": "completed",
+      "score": 100.0
+    },
+    {
+      "run_id": "C1",
+      "category": "coding",
+      "status": "completed",
+      "score": 100.0
+    },
+    {
+      "run_id": "C2",
+      "category": "coding",
+      "status": "completed",
+      "score": 70.8
+    },
+    {
+      "run_id": "C3",
+      "category": "coding",
+      "status": "completed",
+      "score": 100.0
+    },
+    {
+      "run_id": "A1",
+      "category": "agent",
+      "status": "completed",
+      "score": 100.0
+    },
+    {
+      "run_id": "A2",
+      "category": "agent",
+      "status": "completed",
+      "score": 100.0
+    },
+    {
+      "run_id": "A3",
+      "category": "agent",
+      "status": "completed",
+      "score": 100.0
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "exit_code": 0,
+  "stdout": "after remove+undo: {'next_id': 3, 'redo_stack': [{'next_id': 3, 'tasks': [{'done': False, 'id': 2, 'text': 'y'}]}], 'tasks': [{'done': False, 'id': 1, 'text': 'x'}, {'done': False, 'id': 2, 'text': 'y'}], 'undo_stack': [{'next_id': 1, 'tasks': []}, {'next_id': 2, 'tasks': [{'done': False, 'id': 1, 'text': 'x'}]}]}\n$ list -> rc=0 out='1 [ ] x\\n2 [ ] y' err=''\n$ add t -> rc=0 out='added 1' err=''\n$ done 1 -> rc=0 out='done 1' err=''\n$ done 1 -> rc=0 out='done 1' err=''\nundo stack len after add+done+noop: 2\n$ done 99 -> rc=2 out='' err='error: task not found'\n$ done x -> rc=2 out='' err='error: invalid id'\n$ done -> rc=2 out='' err='error: done requires exactly one id'\n$ done 1 2 -> rc=2 out='' err='error: done requires exactly one id'\n$ remove 99 -> rc=2 out='' err='error: task not found'\n$ add -> rc=2 out='' err='error: add requires text'\n$ list extra -> rc=2 out='' err='error: list takes no arguments'\n$ undo extra -> rc=2 out='' err='error: undo takes no arguments'\n$ redo extra -> rc=2 out='' err='error: redo takes no arguments'\nstate unchanged: True\nfiles: ['tasks.json']\n$ list -> rc=0 out='3 [ ] old' err=''\n$ add new -> rc=0 out='added 7' err=''\n$ undo -> rc=0 out='undone' err=''\n$ list -> rc=0 out='3 [ ] old' err=''\nfiles: ['tasks.json']\n",
+  "stderr": "",
+  "timed_out": false,
+  "elapsed_seconds": 0.051
+}

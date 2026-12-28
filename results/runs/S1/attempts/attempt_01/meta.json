@@ -1,0 +1,13 @@
+{
+  "run_id": "S1",
+  "qid": "S1",
+  "category": "science",
+  "setting": "default",
+  "status": "completed",
+  "error": "",
+  "api_calls": 1,
+  "code_turns": 0,
+  "latest_solution_syntax_ok": null,
+  "elapsed_seconds": 219.69,
+  "finished_at": "2026-12-28T01:19:18+00:00"
+}

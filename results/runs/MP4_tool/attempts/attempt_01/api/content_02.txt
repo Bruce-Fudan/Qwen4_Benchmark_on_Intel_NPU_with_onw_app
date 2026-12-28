@@ -1,0 +1,83 @@
+下面直接给出修正后的计算代码（已修掉上一次的问题：mpmath 的虚部单位不是 `I`；为稳妥起见这一版完全改用纯实数运算与 `mpmath.quad`，不依赖 `E1`、复数类型或任何不确定存在的特殊函数）。
+
+思路：把闭式中的
+\[
+H_a=e^{az}E_1(az),\qquad z=1-2i
+\]
+用等价积分表示
+\[
+H_a=\int_0^\infty \frac{e^{-v}}{az+v}\,dv
+=\int_0^\infty \frac{e^{-v}}{(a+v)-2ai}\,dv
+\]
+拆成实部、虚部两个实积分：
+\[
+H_r=\int_0^\infty \frac{e^{-v}(a+v)}{(a+v)^2+4a^2}\,dv,\qquad
+H_i=\int_0^\infty \frac{e^{-v}\,2a}{(a+v)^2+4a^2}\,dv,
+\]
+再用
+\[
+F(a)=-\frac18-\frac{6a\,H_r-(5+8a)H_i}{16}.
+\]
+同时用原始实积分做独立交叉校验。
+
+```python
+from mpmath import mp, mpf, exp, quad, nstr
+from fractions import Fraction
+import math
+
+mp.dps = 80
+
+# H(a) = e^{a(1-2i)} E1(a(1-2i)) = ∫_0^∞ e^{-v}/((a+v)-2ai) dv
+def H_parts(a):
+    a = mpf(a)
+    brk = [mpf(0), mpf(1), mpf(4), mpf(10), mpf(20), mpf(40),
+           mpf(80), mpf(150), mpf(300)]
+    D  = lambda v: (a + v)**2 + 4*a*a
+    Hr = quad(lambda v: exp(-v)*(a + v)/D(v), brk)
+    Hi = quad(lambda v: exp(-v)*(2*a)/D(v),   brk)
+    return Hr, Hi
+
+def F_closed(a):
+    a = mpf(a)
+    Hr, Hi = H_parts(a)
+    return mpf(-1)/8 - (6*a*Hr - (5 + 8*a)*Hi)/16
+
+def F_direct(a):
+    a = mpf(a)
+    brk = [mpf(0), mpf(1), mpf(4), mpf(10), mpf(20), mpf(40),
+           mpf(80), mpf(150), mpf(300)]
+    return quad(lambda x: x*x*exp(-a*x)/(x*x + 2*x + 5)**2, brk)
+
+for a in (1, 2):
+    v = F_closed(a)
+    d = F_direct(a)
+    print(f"F({a}) closed = {nstr(v, 60, strip_zeros=False)}")
+    print(f"F({a}) direct = {nstr(d, 60, strip_zeros=False)}")
+    print(f"  difference  = {nstr(v - d, 25, strip_zeros=False)}")
+
+# exact asymptotic coefficients
+D = [Fraction(25), Fraction(20), Fraction(14), Fraction(4), Fraction(1)]
+b = [Fraction(0)]*6
+for n in range(2, 6):
+    val = Fraction(1) if n == 2 else Fraction(0)
+    for k in range(1, min(4, n) + 1):
+        val -= D[k]*b[n - k]
+    b[n] = val/D[0]
+for n in range(2, 6):
+    print(f"c_{n+1} = {math.factorial(n)*b[n]}")
+```
+
+运行后把原始输出贴回来，我会据此给出：
+
+1. \(I=F(1)\) 的 30 位以上数值（闭式与直接积分两条路径应完全一致到机器精度量级，可作为闭式正确性的数值验证）；
+2. \(F(2)\) 的 30 位以上数值；
+3. 确认渐近系数
+\[
+c_3=\frac{2}{25},\quad c_4=-\frac{24}{125},\quad c_5=\frac{48}{625},\quad c_6=\frac{672}{625}.
+\]
+
+闭式与渐近展开的推导部分（上一轮已给出）不变，且代数上已自洽核验：部分分式系数 \(A=-\tfrac{5i}{32},B=\tfrac{3+4i}{16}\)，以及
+\[
+F(a)=-\frac18-\frac1{16}\Re\!\left(\left[6a+(5+8a)i\right]H_a\right),\qquad H_a=e^{a(1-2i)}E_1(a(1-2i)),
+\]
+其中 \(a\to\infty\) 时 \(O(1)\) 项精确相消，保证 \(F(a)\to0\) 并给出上述 \(a^{-3}\) 起首项 \(2/(25a^3)\)。

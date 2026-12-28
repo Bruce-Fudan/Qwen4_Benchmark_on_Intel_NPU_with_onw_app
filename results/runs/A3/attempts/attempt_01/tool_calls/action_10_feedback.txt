@@ -1,0 +1,21 @@
+exit_code: 0
+elapsed_seconds: 0.044
+stdout:
+$ add one -> rc=0 out='added 1' err=''
+$ add two -> rc=0 out='added 2' err=''
+$ done 1 -> rc=0 out='done 1' err=''
+$ remove 2 -> rc=0 out='removed 2' err=''
+before undo tasks: [(1, True)] next_id 3
+$ undo -> rc=0 out='undone' err=''
+$ undo -> rc=0 out='undone' err=''
+after 2 undos: [(1, False), (2, False)] next_id 3 undo 2 redo 2
+$ list -> rc=0 out='1 [ ] one\n2 [ ] two' err=''
+$ redo -> rc=0 out='redone' err=''
+$ redo -> rc=0 out='redone' err=''
+$ redo -> rc=2 out='' err='error: nothing to redo'
+after 3 redos: [(1, True)] next_id 3 undo 4 redo 0
+$ list -> rc=0 out='1 [x] one' err=''
+files: ['tasks.json']
+json valid: True
+
+stderr:

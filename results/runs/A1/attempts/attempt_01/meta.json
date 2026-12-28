@@ -1,0 +1,13 @@
+{
+  "run_id": "A1",
+  "qid": "A1",
+  "category": "agent",
+  "setting": "default",
+  "status": "completed",
+  "error": "",
+  "api_calls": 2,
+  "code_turns": 1,
+  "latest_solution_syntax_ok": null,
+  "elapsed_seconds": 136.277,
+  "finished_at": "2026-12-28T04:36:43+00:00"
+}

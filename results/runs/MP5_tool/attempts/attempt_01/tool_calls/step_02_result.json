@@ -1,0 +1,7 @@
+{
+  "exit_code": 0,
+  "stdout": "hz = 0.0\n  matrix dimension = 1024,  max |H-H^T| = 0.000e+00\n  lowest six eigenvalues: [-12.381489999655 -12.082569625309 -11.491406263829 -11.192485889484\n -10.920125902189 -10.621205527843]\n  E0 = -12.3814899997\n  E1 = -12.0825696253\n  gap E1-E0 = 0.2989203743\n  next spacing E2-E1 = 0.5911633615\n  count |w-E0|<1e-9 : 1\n  residuals: res0 = 1.058e-16, res1 = 1.881e-16\n  Mz expectation = 0.0000000000   raw = 8.415491e-15\n  sigma^z-flip commutator defect max|C H C^T-H| = 0.000e+00\n  |<g0|C g0>| = 1.000000000000\n  -dE0/dhz central diff (delta=0.0001) = 0.0000000000\n\nhz = 0.3\n  matrix dimension = 1024,  max |H-H^T| = 0.000e+00\n  lowest six eigenvalues: [-14.538740517168 -12.288229689446 -12.281928414134 -11.685273009808\n -11.504691021482 -11.202506795903]\n  E0 = -14.5387405172\n  E1 = -12.2882296894\n  gap E1-E0 = 2.2505108277\n  next spacing E2-E1 = 0.0063012753\n  count |w-E0|<1e-9 : 1\n  residuals: res0 = 1.441e-16, res1 = 5.496e-16\n  Mz expectation = 0.8414627403   raw = 8.414627e-01\n  sigma^z-flip commutator defect max|C H C^T-H| = 6.000e+00\n  |<g0|C g0>| = 0.017760413012\n  -dE0/dhz central diff (delta=0.0001) = 8.4146273826\n\n",
+  "stderr": "",
+  "timed_out": false,
+  "elapsed_seconds": 0.394
+}

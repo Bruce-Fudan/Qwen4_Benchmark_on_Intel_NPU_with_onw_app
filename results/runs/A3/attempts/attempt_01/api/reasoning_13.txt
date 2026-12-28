@@ -1,0 +1,9 @@
+The implementation is complete and tested. One thing to verify: the `undo` of a `done` that was a no-op — no history pushed, correct. Also `undo` after nothing to undo doesn't modify state. Also `list` doesn't write. Let me do a final quick check that no tasks.json exists in the base dir (clean state) — confirmed listdir shows only README.md and todo.py.
+
+One more consideration: the tmp file name. Requirement says no leftover temp files like `tasks.json.tmp`. We use `os.replace`, so it's gone. Good.
+
+Also potential concern: undoing an `add` then adding again reuses id — verified.
+
+Also need to check: `undo` when nothing to undo doesn't leave a tmp file — it returns before save_state. Good.
+
+I'm done.

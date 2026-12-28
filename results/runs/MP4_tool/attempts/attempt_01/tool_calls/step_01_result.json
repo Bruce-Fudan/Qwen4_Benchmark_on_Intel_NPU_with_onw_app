@@ -1,0 +1,7 @@
+{
+  "exit_code": 1,
+  "stdout": "",
+  "stderr": "Traceback (most recent call last):\n  File \"<stdin>\", line 1, in <module>\nImportError: cannot import name 'I' from 'mpmath' ([home]/.venv/lib/python3.14/site-packages/mpmath/__init__.py)\n",
+  "timed_out": false,
+  "elapsed_seconds": 0.212
+}

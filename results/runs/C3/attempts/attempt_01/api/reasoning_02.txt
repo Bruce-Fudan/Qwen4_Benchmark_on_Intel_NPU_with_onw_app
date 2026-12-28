@@ -1,0 +1,27 @@
+The user ran a smoke test and it passed. But wait — my previous final code block: did it include the `completion_key` leftover and the scheduling loop? Let me review the logic. There's a subtle issue: after completions at `now`, I process running tasks that end at `now`, then loop again. But at the top of the loop I call `schedule(now)` — after processing completions, the loop continues, calls schedule(now) again with new ready tasks. Then if `running` is empty... but if new tasks were started, running is non-empty. Good.
+
+But there's a bug: after processing completions at `now`, if running becomes empty but new ready tasks exist, we call schedule at top of loop, start them, fine. If no ready tasks and running empty → break. Good.
+
+However, there's an issue: the check `if not running: break` happens before checking ready — actually schedule() already drained ready into running, so if running is empty then ready is empty too (since schedule only stops when ready empty or workers full; workers can't be full if running empty). Good.
+
+Another subtlety: tasks that finish later while workers idle — fine.
+
+One concern: the smoke test says "smoke C3 ok" — presumably some test harness. The user seems satisfied? They just posted output. Per instructions, after receiving run results I may modify and submit a new version; when complete reply one line FINAL.
+
+Actually let me double check my code correctness for the ordering requirement: "同一时刻完成的任务先一起完成并更新状态...然后再在同一时刻用空闲 worker 调度". My loop does that. Also at t=0, completions none, schedule runs. Good.
+
+But wait: there's an edge bug. Consider a task whose completion at `now` unlocks a dep, and running list still has tasks ending later. We set still_running and loop; at top schedule(now) may start new tasks — correct.
+
+Potential infinite loop? Each iteration either starts new attempts (bounded by total attempts) or advances time. Time advances because still_running tasks have end > now... Actually if running is non-empty after completions, all remaining have end > now, so min end > now. Progress guaranteed. If running empty and ready empty → break. Fine.
+
+The leftover `completion_key` function is dead code — should remove for cleanliness. Also the smoke test passed, so the main thing is to finalize. I'll provide a cleaned final version.
+
+One more check: `priority` may be negative — fine. `max_retries`/`fail_attempts` semantics: attempt a fails if a <= fail_attempts; retry if a <= max_retries else permanent fail. Note fail_attempts could exceed max_retries → eventually permanent fail. Handled.
+
+Also "若某次尝试编号大于 fail_attempts，该次成功" — attempt > fail_attempts → success. My code: ok = attempt > fail_attempts. Good.
+
+Skipped: tasks never attempted due to failed deps → skipped. Good.
+
+Makespan: max end over all attempts, default 0. Good.
+
+I'll output cleaned version and FINAL.

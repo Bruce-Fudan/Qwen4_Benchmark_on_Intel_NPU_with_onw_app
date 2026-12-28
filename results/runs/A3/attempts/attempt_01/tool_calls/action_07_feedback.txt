@@ -1,0 +1,46 @@
+exit_code: 0
+elapsed_seconds: 0.038
+stdout:
+$ add a -> rc=0 out='added 1' err=''
+$ add b -> rc=0 out='added 2' err=''
+$ undo -> rc=0 out='undone' err=''
+$ add B -> rc=0 out='added 2' err=''
+{
+  "next_id": 3,
+  "redo_stack": [],
+  "tasks": [
+    {
+      "done": false,
+      "id": 1,
+      "text": "a"
+    },
+    {
+      "done": false,
+      "id": 2,
+      "text": "B"
+    }
+  ],
+  "undo_stack": [
+    {
+      "next_id": 1,
+      "tasks": []
+    },
+    {
+      "next_id": 2,
+      "tasks": [
+        {
+          "done": false,
+          "id": 1,
+          "text": "a"
+        }
+      ]
+    }
+  ]
+}
+$ list -> rc=0 out='1 [ ] a\n2 [ ] B' err=''
+$ redo -> rc=2 out='' err='error: nothing to redo'
+$ undo -> rc=0 out='undone' err=''
+$ redo -> rc=0 out='redone' err=''
+files: ['tasks.json']
+
+stderr:

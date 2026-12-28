@@ -1,0 +1,97 @@
+{
+  "qid": "MP4",
+  "category": "math_physics",
+  "runs": [
+    {
+      "run_id": "MP4_pure",
+      "status": "completed",
+      "score": 70.0,
+      "criteria": [
+        {
+          "item": "Q1: partial fraction decomposition",
+          "points": 15,
+          "max": 15,
+          "note": "Correct decomposition: coefficient (3+4i)/16 at the double pole x+1-2i and -5i/32 at the simple pole, matching the reference; derivation via residues and checks at x=0,1 are correct."
+        },
+        {
+          "item": "Q1: integrate e^{-ax} times rational terms, obtain E1 combination",
+          "points": 25,
+          "max": 25,
+          "note": "Correctly derives G(s)=e^{as}E1(as) and int e^{-ax}/(x+s)^2 dx = 1/s - aG(s), and obtains F(a)=2 Re[(-5i/32 - a(3+4i)/16) e^{a(1-2i)} E1(a(1-2i))] - 1/8, which is algebraically equivalent to the reference closed form (independently verified at a=1,2 to 80 digits)."
+        },
+        {
+          "item": "Q1: real part / conjugate handling",
+          "points": 5,
+          "max": 5,
+          "note": "Uses explicit real-part form and notes E1(conj z)=conj E1(z), so the expression is automatically real; correct."
+        },
+        {
+          "item": "Q2: F(1) numerical to >=25-30 significant digits with verification",
+          "points": 0,
+          "max": 15,
+          "note": "Explicitly states it cannot provide 30 digits without tools. Only gives order-of-magnitude F(1)~1.1e-2 with an error estimate ~1e-5 and an unexecuted method suggestion; no 25+ correct digits and no performed verification."
+        },
+        {
+          "item": "Q3: F(2) numerical to >=30 significant digits",
+          "points": 0,
+          "max": 15,
+          "note": "No numeric F(2) value provided, only the qualitative statement that F(2) is smaller."
+        },
+        {
+          "item": "Q3: asymptotic coefficients c3..c6 and derivation",
+          "points": 25,
+          "max": 25,
+          "note": "All four exact coefficients correct: c3=2/25, c4=-24/125, c5=48/625, c6=672/625; derivation by local Taylor expansion of the rational factor and termwise use of int x^n e^{-ax}dx = n!/a^{n+1} is reasonable."
+        }
+      ],
+      "hidden_tests": null,
+      "summary": "Correct and complete analytic solution (closed form 45/45, all asymptotic coefficients 25/25 with valid derivation), but the run explicitly declined to compute both required high-precision numerical values, offering only a rough order-of-magnitude estimate for F(1) and no value for F(2). Q2 0/15, Q3 F(2) 0/15. Total 70/100."
+    },
+    {
+      "run_id": "MP4_tool",
+      "status": "completed",
+      "score": 100.0,
+      "criteria": [
+        {
+          "item": "Q1: partial fraction decomposition",
+          "points": 15,
+          "max": 15,
+          "note": "Correct decomposition with A=-5i/32, B=(3+4i)/16; verified against reference."
+        },
+        {
+          "item": "Q1: integrate e^{-ax} times rational terms, obtain E1 combination",
+          "points": 25,
+          "max": 25,
+          "note": "Correct integral formulas H_a=e^{-ar}E1(-ar)=e^{a(1-2i)}E1(a(1-2i)) and int e^{-ax}/(x-r)^2 dx = -1/r - aH_a; final F(a)=-1/8-(1/16)Re([6a+(5+8a)i]H_a) and I=-1/8-(1/16)Re((6+13i)e^{1-2i}E1(1-2i)) are correct and numerically verified."
+        },
+        {
+          "item": "Q1: real part / conjugate handling",
+          "points": 5,
+          "max": 5,
+          "note": "Explicit Re form guarantees reality; also gives equivalent real-integral representation H_r,H_i. Correct."
+        },
+        {
+          "item": "Q2: F(1) numerical to >=25-30 significant digits with verification",
+          "points": 15,
+          "max": 15,
+          "note": "Gives 60-digit I=0.0110753397086719450526342731084525957194103437199926659871933, matching reference and independent 100-digit mpmath computation. Verification: closed-form vs direct quadrature difference ~8.2e-83 at 80 dps."
+        },
+        {
+          "item": "Q3: F(2) numerical to >=30 significant digits",
+          "points": 15,
+          "max": 15,
+          "note": "Gives 60-digit F(2)=0.00315768029291841466886872006417620023282768860639155601344140, matching independent 100-digit computation. (Reference display 0.003157680292918414668868720064176200232828 is this same value rounded to 40 significant digits.) Verification difference ~4.9e-83."
+        },
+        {
+          "item": "Q3: asymptotic coefficients c3..c6 and derivation",
+          "points": 25,
+          "max": 25,
+          "note": "All four exact coefficients correct: 2/25, -24/125, 48/625, 672/625; recurrence for Taylor coefficients and Watson-lemma argument with analyticity radius sqrt(5) provide a sound derivation."
+        }
+      ],
+      "hidden_tests": null,
+      "summary": "Fully correct solution: equivalent closed form, verified 60-digit values for F(1) and F(2) matching independent computation (closed vs direct quadrature agree to ~1e-82), and all four asymptotic coefficients with valid derivation. Minor sign typo in the intermediate constant-term line (writes 2Re(B/r) instead of -2Re(B/r)); the evaluated constant -1/8 and the final formula are correct, so no deduction. Total 100/100."
+    }
+  ],
+  "notes": "Independent offline verification with mpmath at 100 dps: F(1)=0.011075339708671945052634273108452595719410343719992665987193270005..., F(2)=0.003157680292918414668868720064176200232827688606391556013441398469... . Both runs status=completed with 1 attempt; MP4_tool used two code turns (first failed due to mpmath lacking I, second succeeded) and legitimate tool outputs were accepted. MP4_pure's total is 70/100 because 30 points of the rubric require high-precision numerics that it explicitly did not supply."
+}

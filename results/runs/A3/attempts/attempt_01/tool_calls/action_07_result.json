@@ -1,0 +1,7 @@
+{
+  "exit_code": 0,
+  "stdout": "$ add a -> rc=0 out='added 1' err=''\n$ add b -> rc=0 out='added 2' err=''\n$ undo -> rc=0 out='undone' err=''\n$ add B -> rc=0 out='added 2' err=''\n{\n  \"next_id\": 3,\n  \"redo_stack\": [],\n  \"tasks\": [\n    {\n      \"done\": false,\n      \"id\": 1,\n      \"text\": \"a\"\n    },\n    {\n      \"done\": false,\n      \"id\": 2,\n      \"text\": \"B\"\n    }\n  ],\n  \"undo_stack\": [\n    {\n      \"next_id\": 1,\n      \"tasks\": []\n    },\n    {\n      \"next_id\": 2,\n      \"tasks\": [\n        {\n          \"done\": false,\n          \"id\": 1,\n          \"text\": \"a\"\n        }\n      ]\n    }\n  ]\n}\n$ list -> rc=0 out='1 [ ] a\\n2 [ ] B' err=''\n$ redo -> rc=2 out='' err='error: nothing to redo'\n$ undo -> rc=0 out='undone' err=''\n$ redo -> rc=0 out='redone' err=''\nfiles: ['tasks.json']\n",
+  "stderr": "",
+  "timed_out": false,
+  "elapsed_seconds": 0.038
+}

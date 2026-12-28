@@ -1,0 +1,7 @@
+{
+  "exit_code": 1,
+  "stdout": "['api', 'messages.json', 'meta.dangerous_code_original.json', 'meta.json', 'sandbox', 'tool_calls']\n",
+  "stderr": "Traceback (most recent call last):\n  File \"<stdin>\", line 6, in <module>\nFileNotFoundError: [Errno 2] No such file or directory: 'todo.py'\n",
+  "timed_out": false,
+  "elapsed_seconds": 0.096
+}

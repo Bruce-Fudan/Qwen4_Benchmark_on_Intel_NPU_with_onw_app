@@ -1,0 +1,82 @@
+Let me verify some details manually.
+
+shard_0.jsonl lines:
+0: e001 valid
+1: e002 valid
+2: e003 valid
+3: 'not json at all' -> malformed
+4: '[1,2,3]' -> not dict -> malformed
+5: e004 valid
+6: e005 valid (2026-03-01T07:00:00Z rev 1)
+7: '' skipped
+8: e006 valid
+9: e007 'fast' -> invalid
+10: '' event_id -> invalid
+11: e008 latency true -> invalid
+12: e009 status weird -> invalid
+13: e016 valid
+14: e017 valid
+shard_0: valid = e001,e002,e003,e004,e005,e006,e016,e017 = 8; malformed 2; invalid 4 (e007, empty eid, e008, e009).
+
+shard_1: 
+0: e003 dup valid (08:10Z rev1) — shard_0 e003 had 08:10+00:00 -> same UTC 08:10Z, rev 2. So shard_0 e003 (rev2) wins over shard_1 e003 (rev1) same timestamp. Good.
+1: e018 valid
+2: e019 valid
+3: e020 valid
+4: e021 2026-02-30 -> invalid
+5: '{bad json}' -> malformed
+6: e022 valid
+7: e022 dup valid
+8: e023 rev -1 -> invalid
+9: e024 valid
+10: e025 valid
+shard_1: valid = e003,e018,e019,e020,e022,e022,e024,e025 = 8; malformed 1; invalid 2.
+
+shard_2:
+0: e026 valid
+1: e027 valid
+2: e028 valid
+3: e029 valid
+4: e030 valid
+5: e031 null latency -> invalid
+6: e032 service "  " -> invalid
+7: e033 valid
+8: e034 valid
+9: '{"event_id":' -> malformed
+shard_2: valid 7; malformed 1; invalid 2.
+
+Total valid = 8+8+7 = 23 from jsonl... plus CSV.
+
+CSV legacy.csv: header 6 cols.
+row1: e005,... 6 fields -> valid. timestamp +02:00 -> 07:00:00Z, service " search " -> "search", latency 120, status " OK " -> ok, rev 1.
+row2: e002 -> 6 fields valid.
+row3: e010 not-a-time -> invalid (1)
+row4: e011 -5 -> invalid (2)
+row5: e012 -> fields count: 'e012,...,50,error' = 5 fields vs 6 -> invalid (3) field count mismatch
+row6: e013 rev "2.0" -> invalid (4)
+row7: e014 -> 6 fields: 'e014,2026-03-01T12:00:00Z,auth, 42.5 ,error,0' = 6 -> valid
+row8: ',2026-...': 6 fields, empty event_id -> invalid (5)
+row9: e015 ... ,1,extra = 7 fields -> invalid (6)
+CSV valid = 3 (e005, e002, e014); invalid 6.
+
+Total valid = 23 + 3 = 26 ✓.
+malformed = 2+1+1 = 4 ✓.
+invalid = 4+2+2+6 = 14 ✓.
+
+Unique events: valid distinct event_ids: jsonl distinct: e001..e004, e005, e006, e016, e017, e018, e019, e020, e022, e024, e025, e026..e030, e033, e034 => count: e001,e002,e003,e004,e005,e006,e016,e017,e018,e019,e020,e022,e024,e025,e026,e027,e028,e029,e030,e033,e034 = 21. Plus CSV adds e014 (new) => 22. e005 and e002 dupes.
+
+e005: jsonl 07:00:00Z rev1, CSV 07:00:00Z (from +02:00) rev1, CSV encounter later → CSV wins. Both latency 110 vs 120 differ. Both service search. Hmm which wins: encounter order later → CSV. That's fine.
+
+e002: jsonl 08:00:00Z rev1 (latency 120.5), CSV 08:05:00Z rev2 → CSV wins (later timestamp).
+
+e022 dup: same timestamp 09:20Z rev 2 both → later encounter (shard_1 line 7) wins → latency 60 int.
+
+22 unique ✓.
+
+Now let me check the summary output and clean_events file.
+
+Also one concern: norm_latency for string "60.0" → float 60.0 is_integer → int 60 ✓. "120.5" → 120.5 ✓.
+
+Percentile: nearest-rank fine.
+
+Let me print the outputs to verify.

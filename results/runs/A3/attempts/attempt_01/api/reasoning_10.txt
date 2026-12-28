@@ -1,0 +1,27 @@
+Wait, there's an issue: "after remove+undo: next_id: 3" — after removing task 1 then undoing, next_id should be 3? Let's check: add x -> next_id 2, add y -> next_id 3, remove 1 -> undo restores snapshot before remove which was {next_id:3, tasks:[x,y]}. Correct.
+
+Also need to verify: the remove undo case where next_id should restore to value before removal. Since removal doesn't change next_id, it's fine. But a snapshot approach handles all.
+
+Now, one important check: cross-process persistence. The tests will run in separate processes, so reload is fine. But there's one subtlety: my test used importlib.reload each time; actual CLI runs will be fresh processes. Fine.
+
+Also check: `undo`/`redo` after a `remove` — the removed task restored with original id. Verified above.
+
+Another point: legacy tasks.json handled. Atomic write: temp file `tasks.json.tmp` created in same dir and os.replace. Verified no leftover temp files.
+
+Let me also check cross-process persistence properly — run separate processes via the CLI. But I'm told not to use subprocess. Hmm, the instructions say don't use subprocess to launch child processes. So I'll test in-process which is equivalent for state file behavior.
+
+One more thing to check: state where an old version's `tasks.json` had extra fields... fine.
+
+Also: undo when the snapshot list contains snapshots — pop from undo_stack. What if undo is invoked when undo_stack exists but the entry is malformed? Not needed.
+
+Let me also verify a full realistic sequence and check that after undo of a `done`, redo restores done state, plus multi-step undo/redo chain, and that a new command clears redo stack. Also verify tasks.json remains valid JSON and that the tmp file never lingers after failed writes.
+
+Additionally, consider: should `undo`/`redo` clear redo/undo stack appropriately on failure — done (returns 2 before saving).
+
+One potential concern: the spec says "成功的变更命令必须清空 redo 栈". Done in add/done/remove.
+
+Let me run a final chain test then clean up the _test directory and finish.
+
+Also should I double check that `done` on a non-existent id doesn't leave tmp file — yes since we never write.
+
+Let me run one more comprehensive test.

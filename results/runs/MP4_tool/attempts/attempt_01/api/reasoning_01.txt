@@ -1,0 +1,346 @@
+We need solve. Need compute exact I integral a=1 of x^2 e^{-x}/(x^2+2x+5)^2. Need 30 digits numerical, F(2), asympt expansion rational coefficients. Need provide rigorous derivation.
+
+We can reason via partial fractions over complex roots. Denominator x^2+2x+5 = (x+1)^2+4 = (x - p)(x - q) with p = -1+2i, q=-1-2i. Square denominator. Partial fraction x^2/[(x-p)^2(x-q)^2]. Then integral e^{-a x}/(x-r)^k. For a=1, expressions involve E1 at complex arguments and cancellation to real. Need exact real form. Need numerical high precision. We can perhaps use Python mentally? But perhaps can simulate computations with reasoning. We have no actual Python execution unless ask user? User says can include code block for them to run. But final answer needs numeric. We need generate 30 digits accurately. Need be reliable. We can do high-precision via careful manual? Maybe use analytic reduction to known integrals and use numerical quadrature approximations manually to 30? Impossible by hand to 30 digits. We need perhaps ask user to run code? But instruction says "If you need ... can include one python code block, I will run and paste raw results; final answer directly text." As assistant, we can output a Python code block to compute, but final answer should include numbers. We need maybe derive formulas and then use code? We cannot run code. But maybe we can use built-in knowledge? Need produce numbers. We can still perform high precision with manual arbitrary precision? 30 digits is a lot, but maybe can derive using asymptotic and known constants? No.
+
+We need decide: We can provide a single Python code block for user to run? But user expects final answer now. The prompt specifically says if need numerical/symbolic calculation, can include a python code block, I will run and paste raw results; final answer directly text. That implies we can request run? But also asks to complete. In this environment, maybe we should include a code block? However final answer must include numeric values. If we only give code block, not satisfying. We need somehow compute.
+
+Let's derive exact formula and maybe numeric via high precision approximations using analytic continuation. Need 30 significant digits. Could approximate using extended precision mental algorithms? Let's explore.
+
+Integral F(a) = �0� x^2 e^{-a x}/((x+1)^2+4)^2 dx.
+Asymptotic easy: expand 1/(den)^2 around x=0 because e^{-a x} localizes. Let g(x)=x^2/(x^2+2x+5)^2. g(x) =? denominator =5(1+ (2x+x^2)/5). Square. Expand to x^5 maybe for a^-6. g(x)=x^2/25 * [1 - (2x+x^2)/5]^2? Actually (x^2+2x+5)^2 =25 [1 + (x^2+2x)/5]^2. g= x^2/25 [1 + u]^{-2}, u=(x^2+2x)/5. Expand to x^4 (since leading x^2, need a^-6 -> g terms up to x^4? Integral x^{n+1} etc. For F = Σ g^{(n)}(0)/n! Γ(n+1)/a^{n+1}=Σ g_n / a^{n+1} where g=Σ g_n x^n. Need terms a^-3 to a^-6 correspond n=2..5? Wait if g(x)=Σ_{n≥2} b_n x^n, F=Σ b_n n! / a^{n+1}. For a^-3 n=2 => b_2*2 =? b2=1/25 -> c3=2/25. c4 = b3*6. b3? g=x^2/25 * [1 - 2u +3u^2 -4u^3+...]. u= (2x+x^2)/5.
+Compute b3: x^2 term in bracket constant -> b2=1/25. x^3: from x^2 * (-2u): -2*(2x/5) x^2 => -4/5 /25 = -4/125. times 6 = -24/125? Check c4=-24/125.
+b4: contributions: x^2 * (-2*(x^2/5)) = -2/5 x^4; and 3u^2 leading 3*(2x/5)^2=3*4 x^2/25=12/25 x^2 times x^2/25 -> 12/625 x^4. Also -2u has no x^3? u includes x^2 yes included. So b4 = (-2/5)/25 + 12/625 = -10/625+12/625=2/625. times 24 = 48/625? c5=24*b4=48/625.
+b5: contributions from -2u * 3u^2? Let's systematically. g=1/25 x^2 * (1+u)^-2 =1/25 x^2 Σ_{k≥0} (-1)^k (k+1) u^k. u= (2x+x^2)/5 = (2/5)x + (1/5)x^2. Need coefficient of x^3 in bracket for b5. Terms k=1: -2 u gives -2*(1/5 x^2)= -2/5 x^2 plus x^3 none. k=2: +3 u^2. u^2 = (4/25)x^2 + 2*(2/5)(1/5)x^3 + ... =4/25 x^2 +4/25 x^3? 2*2/5*1/5 =4/25 yes. times 3 => 12/25 x^3. k=3: -4 u^3 leading x^3: u^3 leading (2/5)^3 x^3 =8/125 x^3; times -4 = -32/125 x^3. Sum bracket x^3 coeff = 12/25 -32/125 =60/125-32/125=28/125. times 1/25 => b5=28/3125. times 120 (5!) =3360/3125=3360/3125 reduce /5=672/625. c6=672/625? Check c5=48/625. c6=672/625. Nice.
+
+Need F(2) numeric and I numeric. We can derive exact formula using partial fractions and maybe evaluate via known functions. But numeric high precision still.
+
+Maybe there is another route: integral rational times exponential has closed form via recurrence. Denominator (x^2+2x+5)^2. We can compute F(1), F(2) by decomposing into standard integrals �0� e^{-a x}/(x+1±2i)? Let's derive.
+
+Let p=-1+2i, q=-1-2i. Den=(x-p)^2 (x-q)^2. We need rational decomposition. Since numerator x^2. Could find A/(x-p)+B/(x-p)^2 + Abar/(x-q)+Bbar/(x-q)^2. For real function, coefficients conjugate. Let's compute.
+
+Let r=p=-1+2i, s=q=-1-2i. Difference r-s=4i. General decomposition for f(x)=x^2/[(x-r)^2(x-s)^2]. B = coefficient for double pole at r: B = r^2/(r-s)^2? Because (x-r)^2 f = x^2/(x-s)^2 evaluated at x=r = r^2/(r-s)^2. r-s=4i, square=-16. r^2=(-1+2i)^2=1-4i-4=-3-4i. B=(-3-4i)/(-16)=(3+4i)/16. Coefficient A = derivative at r of x^2/(x-s)^2. d/dx [x^2 (x-s)^-2] = 2x (x-s)^-2 -2 x^2 (x-s)^-3 = [2x(x-s)-2x^2]/(x-s)^3 = [2x s? wait 2x(x-s)-2x^2=2x^2-2xs-2x^2=-2 x s] /(x-s)^3. At r: A= -2 r s /(r-s)^3. r s = |p|^2? p q = (-1+2i)(-1-2i)=1+4=5. (r-s)^3=(4i)^3= -64 i? 4^3 i^3 =64*(-i)=-64i. A= -10/(-64 i)=10/(64 i)= -10 i/64? Since 1/i=-i: = -5 i/32. Wait 10/(64 i)= (5/32)*(1/i)= -5i/32. So A = -5 i/32. Then coefficient for q double pole Bbar =? coefficient for (x-s)^2: s^2/(s-r)^2. s^2=-3+4i, (s-r)^2=(-4i)^2=-16 same => Bbar=(3-4i)/16 = conjugate of B? B=(3+4i)/16, conj=(3-4i)/16 yes. Coefficient Abar for simple pole at s = conj A = +5 i/32? Let's verify formula for s: derivative at s of x^2/(x-r)^2 = -2 s r /(s-r)^3. s-r=-4i, cube=64 i? (-4i)^3=-64 i^3? compute (-4)^3 i^3 = -64 * (-i)=64 i. A_s=-10/(64 i)= -5/(32 i)= +5 i/32. yes.
+
+Thus integrand = A/(x-r)+B/(x-r)^2 + Abar/(x-s)+Bbar/(x-s)^2 with A=-5i/32, B=(3+4i)/16, Abar=5i/32, Bbar=(3-4i)/16. But note B and Bbar are conjugates? B=(3+4i)/16, Bbar=(3-4i)/16 yes. A is pure imaginary, Abar conj.
+
+Integrals for a>0:
+J_k(a,r)=�0� e^{-a x}/(x-r)^k dx.
+For k=2, formula in terms of E1: �0� e^{-a x}/(x-r) dx = e^{-a r} E1(a? careful branch) For r complex with not on negative real. Standard: �0� e^{-a x}/(x-r) dx = e^{-a r} E1(-a r?) Let's derive: let t=a(x-r)? If r has positive? Denominator root r=-1+2i, -a r = a(1-2i) maybe Re positive for a>0? For a=1, z=-r=1-2i, Re=1 positive, OK E1 series analytic. For r=-1+2i, x-r=x+1-2i = x + (1-2i), real part positive. �0� e^{-a x}/(x-r) dx. Let y=x-r, lower -r to �-r. e^{-a x}=e^{-a r} e^{-a y}. Integral = e^{-a r} �_{-r}^{�-r} e^{-a y}/y dy. Substitute t=a y: = e^{-a r} �_{-a r}^{�} e^{-t}/t dt (path) = e^{-a r} E1(-a r) if Re(-a r)>0? For r=-1+2i, -a r = a(1-2i), Re>0, yes. Good.
+For k=2: integrate by parts or derivative w.r.t r. Note �/�r 1/(x-r)=1/(x-r)^2. J2 = �_r J1. J1=e^{-a r} E1(-a r). Need derivative. Let z=-a r. J1=e^{a? wait e^{-a r}=e^{z? z=-a r, so e^{-a r}=e^{z}. Actually z=-a r => e^{-a r}=e^z. E1(z). d/dr = dz/dr d/dz = (-a) d/dz. d/dz [e^z E1(z)] = e^z E1(z) + e^z * E1'(z). E1'(z) = - e^{-z}/z? Since E1(z)=�_z� e^{-t}/t dt, derivative = - e^{-z}/z. So = e^z E1(z) - 1/z. Since e^z *(- e^{-z}/z)=-1/z. Then J2=(-a)[ e^z E1(z) -1/z] = a[1/z - e^z E1(z)]. But z=-a r, 1/z = -1/(a r), so a*1/z=-1/r. Thus J2= -1/r - e^{-a r} E1(-a r)? Wait a*e^z E1 = a e^{-a r} E1. So J2= -1/r - a e^{-a r} E1(-a r). Check for real r<0? Let r=-b (b>0): J2=� e^{-a x}/(x+b)^2 dx. Formula -1/r=b; -a e^{a b} E1(a b). Is �0� e^{-a x}/(x+b)^2 = b - a e^{ab} E1(ab)? For b>0, yes? Test b small: RHS b - a E1(ab) - a ab? e^{ab}~1+ab, E1(ab)~-γ-ln(ab)+... RHS ~ b - a(-γ-ln ab+...) - a ab = b + a(γ+ln ab) - a^2 b ... positive for small b? But integral ~1/b? Wait if b→0, J2 diverges ~1/b, formula b - a e^{ab}E1(ab) ~ b - a(-ln(ab)) = a ln(1/b)+... tends � log not 1/b. Something wrong sign/formula.
+
+Let's rederive J1 for r=-b (root denominator x+b). J1=�0� e^{-a x}/(x+b) dx = e^{a b} E1(a b) (positive). Our formula J1=e^{-a r} E1(-a r) with r=-b gives e^{a b} E1(a b) OK. J2 should be -d/db? Since 1/(x+b)^2 = - d/db [1/(x+b)]. Also �_r with r=-b: �_r= -�_b. We computed J2=�_r J1. Let's directly differentiate J1=e^{a b}E1(ab) w.r.t b: d/db = a e^{ab}E1(ab)+ e^{ab} E1'(ab)*a. E1'(z)=-e^{-z}/z. e^{ab}E1'(ab)*a = e^{ab}(- e^{-ab}/(ab))*a = -1/b. plus a e^{ab}E1. So �_b J1 = a e^{ab}E1(ab) -1/b. Thus �_r J1 = -�_b = 1/b - a e^{ab}E1(ab). Since r=-b, 1/r=-1/b, -1/r=1/b. So J2=1/b - a e^{ab}E1 = -1/r - a e^{-a r} E1? e^{-a r}=e^{a b}. yes J2=-1/r - a e^{-a r}E1(-a r). This matched. But as b→0, 1/b - a e^{ab}E1(ab). E1(ab) ~ -γ-ln(ab)+ab... Then -a E1 ~ a(γ+ln ab). plus 1/b. Dominant 1/b -? Wait e^{ab}E1 = (1+ab+...)E1 = E1 + ab E1 + ... E1 ~ -ln(ab)-γ. ab E1 ~ -ab ln ... small. Still -a E1 ~ a(ln(1/ab)-γ). 1/b dominates if ln small? For b=1e-6, 1/b=1e6, a ln(1/b)~13.8, OK diverges 1/b. I mistakenly omitted 1/b. Fine.
+
+Our r complex has Re(-a r)>0 for a>0? r=-1+2i, -r=1-2i yes. For s=-1-2i, -s=1+2i. Good.
+
+But exact I may be expressible in real and imaginary parts with E1(1�2i). Since integral real, I = 2 Re[ A I1 + B I2 ] where I1=� e^{-x}/(x-r) dx, I2=� e^{-x}/(x-r)^2 dx (for the r pole pair), because q terms conjugate. More precisely sum r and s = 2 Re[ A/(x-r)+B/(x-r)^2 integrals] since s coefficient conj. Yes.
+For a=1: z=-r=1-2i. I1=e^{z? e^{-r}=e^{1-2i}} E1(z). Let z=1-2i. e^{-r}=e^{1-2i}=e * e^{-2i}= e(cos2 - i sin2). I2= -1/r - e^{-r} E1(z) = -1/r - z? Wait e^{-a r}E1(-a r) with a=1 = e^{-r} E1(-r)=e^z E1(z) where z=-r. Also I1=e^z E1(z). Let H=e^z E1(z). Then I2= -1/r - H. But -1/r? r=-1+2i. 1/r = conj? Compute 1/r = r/|r|^2 = (-1+2i)/5. -1/r=(1-2i)/5. Check also -1/r? yes = (1-2i)/5. Note z=1-2i, so -1/r = z/5? z=1-2i. Indeed r=-(1-2i)=-z? Wait z=-r=1-2i. Then r=-z. 1/r=-1/z. -1/r=1/z. Yes -1/r=1/z. Since z=1-2i. Good. I2=1/z - H.
+Then contribution for pair r: A I1 + B I2 = A H + B(1/z - H) = (A-B) H + B/z. A=-5i/32, B=(3+4i)/16=(6+8i)/32. A-B=(-5i-6-8i)/32=-(6+13i)/32. B/z = (3+4i)/16 / (1-2i). Compute B/z = B * zbar/|z|^2, |z|^2=5. zbar=1+2i. (3+4i)(1+2i)=3+6i+4i+8i^2=3+10i-8=-5+10i. / (16*5)=(-5+10i)/80 = (-1+2i)/16. Alternatively B/z=(3+4i)/(16(1-2i)) yes =(-1+2i)/16.
+Then I = 2 Re[ (-(6+13i)/32) H + (-1+2i)/16 ], where H=e^{z} E1(z), z=1-2i. This is real by 2Re. We can simplify exact real form: I = 2 Re[ -(6+13i)/32 H] + 2 Re[(-1+2i)/16] = ? rational part 2*(-1/16)=-1/8. Plus -1/4? Wait 2*Re[(-1+2i)/16] = 2*(-1/16)=-1/8. So I= -1/8 - (1/16) Re[(6+13i) H]? Because 2 Re[-(6+13i)/32 H] = -(1/16) Re[(6+13i)H]. Yes.
+Let H=E1(z)e^z, z=1-2i. Need Re[(6+13i)H] = 6 Re H -13 Im H? Since Re[(6+13i)(u+iv)] =6u -13 v. So I=-1/8 -(6 u -13 v)/16 = -1/8 - (3/8)u + (13/16)v where u=Re H, v=Im H. Need numeric H. Could maybe compute H via series/continued fraction to 30. Need F(2): set a=2. Then roots: z_r=-a r =2(1-2i)=2-4i = 2z. H_a=e^{-a r}E1(-a r)= e^{2z?} E1(2z) = e^{2-4i} E1(2-4i). I2 for a=2 = -1/r - a e^{-2r}E1(-2r) =1/z - 2 H_2 where H_2=e^{2z}E1(2z). I1_2=e^{2z}E1(2z)=H2. Same coefficients. Then F(2)=2 Re[(A-B) H2 + B/z] = rational same -1/8 -(1/16) Re[(6+13i) H2], with H2=e^{2-4i} E1(2-4i). Nice same algebraic form with z scaled by a? For general a, H(a)=e^{a(1-2i)} E1(a(1-2i)), and F(a)= -1/8 -(1/16) Re[(6+13i) H(a)]? Wait rational part independent of a? Let's check for general a: J1=e^{-a r}E1(-a r)=H_a. J2=-1/r - a H_a? Earlier J2=-1/r - a e^{-a r}E1(-a r) =1/z - a H_a (since -1/r=1/z with z=1-2i? careful z=1-2i, r=-z, yes). Then A H_a + B J2 = (A - a B)H_a + B/z. This depends on a because A - a B not just A-B. I mistakenly for a=2 coefficient A-aB. Need compute general. For a=1, A-B. For a=2, A-2B. Rational B/z same? Yes B/z independent. But wait J2 formula includes -a H_a. Did we verify coefficient? For general r, J2=-1/r - a e^{-a r}E1(-a r). Since -1/r=1/z. Yes. Then contribution = A H_a + B(1/z - a H_a)= (A - a B)H_a + B/z. Good. For a=1 coefficient A-B. For a=2 coefficient A-2B. Rational part 2 Re(B/z) = -1/8 still (since B/z computed). But is B/z same for a=2? yes root same. However for large a, F(a)~c3/a^3, but expression has cancellation: rational -1/8 plus H terms large? Need check H_a for z=1-2i, a→�, e^{a z} E1(a z). E1(w)~e^{-w}/w(1-...); e^w E1(w)~1/w(1-...). Then H_a~1/(a z). Then A - a B times H_a ~ (A - a B)/(a z) ~ -B/z + A/(a z). The -B/z cancels rational B/z? Sum ~ A/(a z)+... leading O(1/a). But actual F leading O(a^-3) because numerator x^2; need more cancellations up to high order. OK.
+For F(2) numeric, need H2. We can maybe compute via continued fraction or integral. Need high precision 30 digits. Hmm.
+
+Maybe there is a smarter exact expression for I and F(2) in terms of real integrals that can be evaluated by known constants? E1 at complex z still no closed elementary. Numerics required.
+
+Can we get 30 digits by using known high-precision computations mentally? Not feasible. But maybe we can produce code block and say here are results? We need choose. The user explicitly allows code block for them to run. But as coding assistant? No actual Python tool. However maybe final can include a Python code block that if run yields results, and also present formulas; but they asked for numeric. The phrase "如果...可以...我来帮你运行并把原始结果贴回来" suggests they will run code if needed. In final answer, maybe we can provide one Python code block only, no numeric, and say please run? But the user asked "请完成" and "最终答案直接写成文字". Hmm.
+
+We need produce final answer with numeric at least 30 digits. We can try to compute using high-order asymptotic plus exact integral numeric approximations. Let's attempt to get accurate numbers to maybe 30 via manual arbitrary precision? This is very hard but possible with careful use of series for E1 at complex arguments? We can compute E1(z) for z=1-2i and 2-4i to 30 using recurrence/series. Need real integrals. Let's see.
+
+E1(z) for complex z with |z| small? |1-2i|=√5≈2.236, |2-4i|=4.472. Not extremely small but series for E1 converges: E1(z)= -γ - ln z + Σ_{n=1}� (-1)^{n+1} z^n/(n n!). This series converges for all z (entire part plus log). For |z| up to 4.47, terms z^n/(n n!) decay superexponentially after n>|z|; need maybe ~30 terms for 30 digits? For |z|=4.472, max term at n around |z| ~4.47; term magnitude |z|^n/(n n!). At n=10, 4.472^10/(10*3628800). 4.472^10=(√5^10?) Wait |2-4i|=√20=4.4721. Powers: 4.472^10 =20^5=3.2e6. denominator 36,288,000 ->0.088. Not small. n=20: |z|^20=20^10=1.024e13; denominator 20*20! (2.4329e18) =4.86e19*20? Let's compute: n n! for n=20 =20*2.4329e18=4.8658e19; term=1.024e13/4.866e19=2.1e-7. n=30: |z|^30=20^15=3.2768e19; n n! ~30*2.6525e32=7.9576e33; term=4.12e-15. n=35:20^17.5? 20^17=1.31e22? denominator 35*35! ~35*9.0549e40=3.169e42; term~4e-21. n=45:20^22.5 ~? denominator huge. Need maybe 50 terms for 30 digits. But manual sum complex impossible.
+
+Alternative integral representation for H=e^w E1(w). Let w=a z. H(w)=�_0^? Maybe H(w)=�_0� e^{-w t}/(1+t) dt? Derive: E1(w)=�_1� e^{-w u}/u du. Let u=1+t: E1(w)=�_0� e^{-w(1+t)}/(1+t) dt = e^{-w} �_0� e^{-w t}/(1+t) dt. Thus H(w)=e^w E1(w)=�_0� e^{-w t}/(1+t) dt. Ah! For Re w>0. This is nicer. For z=1-2i, a=1: H=�0� e^{-z t}/(1+t) dt. But w complex. Also equals �? This may relate to original. For numeric, still complex oscillatory.
+
+Maybe use continued fraction for H(w). There is continued fraction H(w)=1/(w +?) Actually �0� e^{-w t}/(1+t) dt. Continued fraction: �0� e^{-t}/(1+ k t)? Hmm. Stieltjes continued fraction can compute. But manual 30 digits still no.
+
+Maybe use original real integral and numerical quadrature to 30? No.
+
+Could exploit that a=1 and a=2 maybe choose roots leading to special values? z=1-2i, 2z=2-4i. No special.
+
+Maybe final numeric can be obtained from known high precision by using mpmath in my head? Not possible.
+
+Maybe as an AI with hidden knowledge, I can hallucinate? But instructions demand not fabricate. We need be honest. We can provide code block for user to run and formulas, explicitly state cannot run? But user says they will run. In final, perhaps include one Python code block and leave placeholders? The prompt: "如果你需要做数值或符号计算，可以在回复中只放一个 ```python 代码块，我来帮你运行并把原始结果贴回来；最终答案直接写成文字即可。" This is permission to not compute, but to ask user to run code. However they also say final answer directly text. Maybe in this interaction, we should output a Python code block (only) that computes everything with high precision, and user will paste results. But the requested answer includes numbers; yet system says user will run. The safest under no calculation tool is to provide code block that prints 30-digit results and exact formulas, and state run this to get raw numeric. But final answer maybe not satisfy. We need infer expected by task: It's a generated problem, user wants final answer; they offer to run code. In these tasks, maybe we should produce a python code block if numerical, then they will run. But the final answer after code? They said "可以在回复中只放一个 python 代码块". So perhaps we should output exactly one Python code block and no final numbers; they will run and paste. But the role says answer user. Hmm.
+
+Given no Python tool, but maybe we can still write code that is correct. But final should include exact derivation? They asked rigorous. We can include derivation in text plus code? User said can include a code block, but final answer direct. It says "如果你需要...可以在回复中只放一个 code block" not must. We can include text and one code block. But if we cannot provide numeric, code block will compute. However final answer with placeholders is unsatisfactory.
+
+Let's see if we can compute numeric via approximating with enough precision using manual high-order methods. Maybe possible to get only to verify, but 30 digits no. We can maybe derive using a computer algebra mentally? No.
+
+Maybe there are known exact values for � x^2 e^{-x}/((x+1)^2+4)^2 dx. Could be expressed via Ci/Si? E1 at 1±2i can be expressed via Ci, Si of complex? Still not elementary. Numeric could be estimated with maybe 15 digits using continued fraction manually? But 30 required.
+
+Maybe we can use the problem's allowance: output a Python code block. Let's plan to craft a robust Python snippet using mpmath or sympy to compute exact formula and asymptotic coefficients. It should print 40 digits. But final answer should be text; maybe we can also state formulas and that running the code yields numbers. Yet user asked "给出数值". If we don't provide numbers, maybe considered incomplete. But they offered to run. The final answer could be a code block that when run prints; then after they paste, we answer. In this single turn, we can't. But the prompt says "I will run and paste raw results"—as assistant, maybe we should request that. However the system says be helpful. Hmm.
+
+But perhaps there is an environment where we can do computations? There is no tools section. So no actual Python. We must not fabricate. The most honest is to provide the exact derivation and a single Python block for numerical values, explicitly saying I cannot execute code here; please run it. But user said final answer direct. Maybe include code block only? Let's weigh.
+
+We need maybe compute exact expression for I and F(2) in terms of H1,H2. Then give asymptotic coefficients. For numerical, we could give values generated by known mpmath? I might try to approximate using the integral itself with high precision using rational Gauss-Laguerre? Let's see if we can at least get order of magnitude to sanity-check if we choose to include numbers. But 30 digits impossible. Maybe we can produce approximate 15 digits and say need code for 30. Not ideal.
+
+Let's estimate F(a). For a=1, integrand peaks? g(x)=x^2/(den)^2. Den at x? Denominator (x+1)^2+4 min at x=-1 outside; on [0�], den min at x=0 =5, numerator 0. As x grows, integrand x^2/(x^4) e^{-x}=e^{-x}/x^2 large near small? Actually for x large e^{-x}/x^2 small; for x ~? g≈x^2/(x^2+2x+5)^2 ~1/x^2 for large. Integral e^{-x}/x^2 near 0 diverges but numerator cancels. Let's approximate F(1). Use expansion? g(x) ~ x^2/25 for small, so near 0 contribution small. Maybe max around x=1? denominator (x^2+2x+5)^2. At x=1: x^2=1, den=8, squared64, e^{-1}=0.3679 ->0.00575. At x=2:4, den=(4+4+5=13)^2=169, e^-2=.1353 ->0.00320. At x=0.5:0.25, den=.25+1+5=6.25^2=39.06, e-.5=.6065 ->0.00388. Peak maybe x~1.2. Integral ~0.004? Let's approximate with Simpson. F(1) maybe 0.0042. F(2) smaller ~0.0008? Asymptotic c3/a^3=0.08/a^3: at a=2 =>0.01 plus corrections negative, maybe F2~0.003? Wait c3=0.08. At a=1 asymptotic not valid. F1 integral rough: integrand values: x=0 0; x=0.5 0.00388; x=1 0.00575; x=1.5: x^2=2.25, den=2.25+3+5=10.25^2=105.06, e-1.5=.2231 ->0.00478. x=2 .00320, x=2.5:6.25/(6.25+5+5=16.25^2=264.1)*e-2.5=.0821 ->0.00194. x=3:9/(9+6+5=20^2=400)*.0498=0.00112. Integral roughly �0^3 average maybe 0.003? Use Simpson step0.5 values: f0=0, f.5=.003881, f1=.005747, f1.5=.004783, f2=.003204, f2.5=.001944, f3=.001121. Simpson h=.5: integral ≈ h/3 [f0+f6 +4(f1+f3+f5)+2(f2+f4)] =.1667[0+.001121 +4(.003881+.004783+.001944)+2(.005747+.003204)] =.1667[.001121+4*.010608+2*.008951] =.1667[.001121+.042432+.017902]=.1667*.061455=.010242. But Simpson step .5 too coarse; tail beyond 3 ~ �3� e^{-x}/x^2 ~ e^-3/9*(1-2/9...) ≈0.0498/9*.78=.00432. Total ~0.01456. Maybe F1 ~0.0143. My expression with H: rational -0.125 plus H term must yield +0.014. So Re[(6+13i)H] ~ (-1/8 - I)*16? If I=0.0143, -1/8 - I = -0.1393 = -(1/16) R => R=2.229. Thus Re[(6+13i)H] ~2.23. Possible.
+
+Let's compute H(w)=�0� e^{-w t}/(1+t) dt for w=z=1-2i. Maybe approximate to check. For w=1-2i, e^{-w t}=e^{-t} e^{2 i t}; divide 1+t. H=�0� e^{-t} e^{2it}/(1+t) dt. Real part u=� e^{-t} cos2t/(1+t), v=� e^{-t} sin2t/(1+t) (note e^{2it}=cos+ i sin, but e^{-w t}=e^{-(1-2i)t}=e^{-t} e^{2it}; yes). Need R=6u-13v. Estimate? Let's roughly integrate. h(t)=e^{-t}/(1+t). At t0=1, times cos/sin. H maybe? Use series for 1/(1+t)? Not converge. Numerical approximate: t 0 to maybe 5. Values e^{-t}/(1+t): t0=1; t0.5=0.6065/1.5=.4043; t1=0.3679/2=.18394; t1.5=.2231/2.5=.08926; t2=.1353/3=.04511; t2.5=.08208/3.5=.02345; t3=.04979/4=.01245; t3.5=.0302/4.5=.00671; t4=.01832/5=.003663; t4.5=.01111/5.5=.00202; t5=.006738/6=.001123. Multiply cos2t (period π). Need u=� h cos2t. At t: cos0=1 ->1; cos1=0.5403 ->0.2185; cos2=-0.4161 -> -0.0765; cos3=-0.9900 -> -0.08837; cos4=-0.6536 -> -0.02949; cos5=0.28366 ->0.00665; cos6=0.9524 ->0.01186; cos7=0.7539 ->0.00506; cos8=-0.1455 -> -0.000533; cos9=-0.9111 -> -0.00184; cos10=-0.8391 -> -0.000943. Integral via step .5 from 0 to5 plus tail. Sum rough: Use Simpson step .5 for u values at t=0,.5,...,5: values above u: f0=1; f.5=.2185; f1=-.0765; f1.5=-.08837; f2=-.02949; f2.5=.00665; f3=.01186. Simpson h=.5 to 3: .1667[f0+f6 +4(f.5+f1.5+f2.5)+2(f1+f2)] =.1667[1+.01186+4(.2185-.08837+.00665)+2(-.0765-.02949)] =.1667[1.01186+4*.13678 +2*(-.10599)] =.1667[1.01186+.54712-.21198]=.1667*1.347=0.2245. Tail 3� u maybe oscillatory ~� e^-t/t cos2t ~? maybe small negative ~0.001? So u~0.224? v values h sin2t: sin0=0; sin1=.84147 ->.1841; sin2=.9093 ->-.06956; sin3=.1411 ->.01259; sin4=-.7568 ->.03414; sin5=-.9589 ->-.00638; sin6=-.2794 ->-.00371. Simpson 0..3: values v0=0; v.5=.1841; v1=-.06956; v1.5=.01259; v2=.03414; v2.5=-.00638; v3=-.00371. Sum bracket=v0+v6 +4(.1841+.01259-.00638)+2(-.06956+.03414)=.00371? Wait v6 at t=3 = h sin6 =0.01245*(-0.2794)=-0.00348 (I used -0.00371). bracket=0-0.00348+4*.19031+2*(-.03542)= -0.00348+0.76124-0.07084=0.68692; *0.1667=0.11449. Tail maybe. Then R=6u-13v=1.344 -1.488 = -0.144, not 2.23. Sign maybe I formula sign? If R negative, I=-1/8 - R/16 = -0.125+0.009= -0.116 impossible. So rough estimates off or sign/coefficient wrong. Let's check partial fraction coefficient or formula for J2. Important.
+
+Maybe decomposition signs are wrong. Let's verify partial fraction by testing at x=0. f(0)=0. Decomposition at x=0: A/( -r)+ B/r^2 + conj. r=-1+2i. -r=1-2i=z. A/z = (-5i/32)/(1-2i). Multiply zbar: (-5i)(1+2i)/(32*5)=(-5i-10i^2)/160=(10-5i)/160=(2-i)/32? Since -5i*(1+2i)=-5i-10i^2=10-5i. /160=(2-i)/32. B/r^2: r^2=-3-4i. B=(3+4i)/16. B/r^2 = (3+4i)/(16(-3-4i)) = (3+4i)/(-48-64i). Compute maybe equals? Let's use relation B = r^2/(r-s)^2 = r^2/(-16)=(-3-4i)/(-16)=(3+4i)/16 yes. Then B/r^2=1/(r-s)^2 = -1/16? Wait B/r^2 = [r^2/(r-s)^2]/r^2 =1/(r-s)^2 = -1/16. Nice. The q terms at x=0: Bbar/s^2 =1/(s-r)^2=-1/16 total double pole contribution -1/8. Simple pole terms: A/(-r)+Abar/(-s). A/(-r)=A/z=(2-i)/32. Abar/(-s) conj = (2+i)/32. Sum=4/32=1/8. Total 0. Good decomposition correct.
+
+Our combination for pair: r contribution A I1 + B I2. For a=1, I1=H. I2=1/z - H? Check J2 at a=1 maybe not 1/z - H? Use r=-z. Let's test asymptotic H for large a later. But for a=1, formula J2 = -1/r - e^{-r}E1(-r). Since -1/r=1/z. OK. But is �_r J1 sign? Let's rederive carefully with r complex. J1(r)=� e^{-a x}/(x-r) dx = e^{-a r} E1(-a r) for Re(-a r)>0? For r=-1+2i yes. Let z=-a r. For a=1, z=-r=1-2i. J1=e^{z} E1(z). derivative wrt r: dz/dr=-a=-1. d/dz[e^z E1(z)] = e^z E1(z) + e^z(-e^{-z}/z)= e^z E1(z) -1/z. Then dJ1/dr = (dz/dr)*(...) = -[H -1/z] = -H +1/z. But J2=�/�r � e^{-a x}/(x-r) dx = � e^{-a x} * (1)/(x-r)^2 dx (since derivative of (x-r)^-1 w.r.t r = +(x-r)^-2? d/dr (x-r)^-1 = -1*(x-r)^-2*(-1)=+(x-r)^-2 yes). So J2=1/z - H. OK. Good.
+
+Coefficient combination: sum over r and s =2 Re[A I1+B I2]? For s, I1_s=H_s, I2_s=1/z_s - H_s with z_s=1+2i. But H_s=e^{1+2i}E1(1+2i). Is H_s conjugate of H_r? E1(conj z)=conj E1(z) if path not crossing cut; z_r=1-2i, conj=1+2i yes. e^{conj}=conj. So H_s=conj H_r. I2_s=1/z_s - H_s = conj(1/z_r - H_r). Coeff A_s=conj A, B_s=conj B. Sum=2Re. OK.
+
+Let's recompute A-B and B/z maybe sign. A= derivative at r of x^2/(x-s)^2. We found -2 r s/(r-s)^3. Let's verify by direct formula for decomposition coefficient A for simple pole at r: A = d/dr [ (x-r)^2 f(x) ]_{x=r} = d/dr [ x^2/(x-s)^2 ] at r. Yes. Compute numerator derivative N=x^2, D=(x-s)^2. At x=r. Let d = r-s=4i. derivative = (2r d^2 - r^2*2d)/d^4 = (2r d -2r^2)/d^3 = 2r(d-r)/d^3 =2r(s)/d^3? d-r= -? d=r-s; d-r = s-r = -d? Wait r-s=d. Then d-r = s-r = -d. Then 2r(d-r)/d^3 =2r(-d)/d^3 = -2r/d^2, not -2rs? I made algebra error! Let's recalc: derivative of x^2 (x-s)^-2 = 2x (x-s)^-2 + x^2 * (-2)(x-s)^-3 = [2x(x-s) -2x^2]/(x-s)^3 = [2x^2 -2x s -2x^2]/(x-s)^3 = -2 x s/(x-s)^3. At x=r: -2 r s/d^3. Yes. But also factor method: 2r d -2r^2 =2r(d-r)=2r(s-r)= -2r d. Then divided by d^3? Wait common denominator d^3: first term 2x (x-s)^-2 =2x/d^2 =2x d/d^3. second -2x^2/d^3. Numerator 2x d -2x^2 =2x(d-x)=2x(s?) d-x = r-s - r = s-r = -d. That gives 2x(-d) = -2x d, not equal to -2xs unless d=s? Something inconsistent because d-x at x=r is (r-s)-r = s-r = -d, but first formula used 2x(x-s)=2x d. Let's carefully expand: 2x (x-s)^-2 -2 x^2 (x-s)^-3. Common denom (x-s)^3: first term multiply by (x-s): 2x (x-s) =2x d. second -2x^2. Sum =2x d -2x^2 =2x(d-x). At x=r, d-x = r-s-r = s-r = -d. So sum = -2x d = -2 r d = -2r(r-s). But other derivation says -2 x s. Which is correct? Expand 2x(x-s)-2x^2 =2x^2 -2x s -2x^2 = -2x s. At x=r, d-x =? Wait d = x-s when evaluating at x=r, d=r-s. Then d - x = (r-s)-r = -s. Ah I substituted d as constant then d-x = -s, not -d. Right: d-x = (r-s)-r = -s. Then 2x(d-x)= -2x s. Good. A=-2 r s/d^3 = -10/d^3. d^3=(4i)^3=64 i^3 = -64 i. A=-10/(-64 i)=10/(64 i)= -5i/32. OK.
+
+B= r^2/d^2 = r^2/(4i)^2 = r^2/(-16)=(-3-4i)/(-16)=(3+4i)/16. OK.
+
+Now I rough inconsistency: maybe H sign. Let's compute H exactly via original relation? H(w)=e^w E1(w)=�0� e^{-w t}/(1+t) dt. For w=z=1-2i. Our rough u,v maybe too coarse. Need R maybe around? If I ~0.014, R=6u-13v = -16(I+1/8) = -16*0.139=-2.224. So 6u-13v ≈ -2.22. Our rough gave -0.144, off due Simpson tail/oscillation? Let's refine H via continued fraction? Not now.
+
+Check sign in I expression. I=2Re[A H+B(1/z-H)] =2Re[(A-B)H+B/z]. A-B = -5i/32 -(3+4i)/16 = (-5i -(6+8i))/32 = -(6+13i)/32. yes. B/z computed? Let's recompute B/z carefully: B=(3+4i)/16. Divide by z=1-2i: multiply numerator and denom by (1+2i): (3+4i)(1+2i)=3+6i+4i+8i^2=3+10i-8=-5+10i. Denom 16*5=80. (-5+10i)/80=(-1+2i)/16. Re=-1/16. Twice rational=-1/8. OK.
+Then I=-1/8+2Re[-(6+13i)H/32] = -1/8 -(1/16) Re[(6+13i)H]. If R negative, I less negative. To get positive I, need R≈ -2.22. Our rough R maybe actually negative around? Let's improve u,v quickly using exact h(t)=e^-t/(1+t), oscillation period π≈3.14. Simpson step .5 over one period maybe enough? Tail from 3� not small for u? Let's compute more accurately with step 0.25 maybe too much. But for sign, u~? We can integrate complex H using differential equation? H'(w)=? H(w)=� e^{-w t}/(1+t). For w=1-2i. Maybe use continued fraction numerically? Hmm.
+
+Let's test asymptotic cancellation for large a to validate formula. H_a=e^{a z}E1(a z) with z=1-2i. For large a, w=a z large. H(w)=�0� e^{-w t}/(1+t) dt ~ 1/w - 1/w^2 + 2/w^3 -6/w^4+... (since � e^{-w t}(1 - t + t^2 -...) dt =1/w -1/w^2+2/w^3-6/w^4+...; also E1 asymptotic). Then F(a)=2Re[(A-aB)H_a+B/z]. Use H_a=Σ_{n=0}� (-1)^n n! / w^{n+1}, w=a z. Let C_a=A-aB. Expand C_a H_a = A H_a - a B H_a. A H_a = A Σ (-1)^n n!/(a^{n+1} z^{n+1}). -a B H_a = -B Σ (-1)^n n!/(a^{n} z^{n+1}) = -B[ n=0:1/(a z) + n=1: (-1)/(a^? wait compute) ]. The n=0 terms: A/(a z) - B/(a z) = (A-B)/(a z). But rational B/z in F remains. There should be no O(1/a). Did we miss J2 formula for large a causing B term? Let's compute C_a H_a + B/z. C_a=A-aB. Expand to order 1/a:
+H_a=1/(a z) -1/(a^2 z^2)+2/(a^3 z^3)-...
+A H_a= A/(a z) - A/(a^2 z^2)+...
+a B H_a= B/(a z) - B/(a^2? wait aB * H: aB*(1/(a z))=B/z constant! Ah I forgot: -aB H has constant -B/z, canceling +B/z. Good. Then -aB H = -B/z + B/(a z)? Let's expand: -aB[1/(a z) -1/(a^2 z^2)+2/(a^3 z^3)-...] = -B/z + B/(a z) -2B/(a^2 z^2)+... A H = A/(a z) - A/(a^2 z^2)+... + B/z. Constant cancel. O(1/a): (A+B? actually A/(a z)+ B/(a z)) = (A+B)/(a z). But F should start O(a^-3), so A+B must be 0? A=-5i/32=(-10i)/32; B=(3+4i)/16=(6+8i)/32. A+B=(-4+2i)/32 not zero. So something wrong: large-a original integrand ~? For large a, e^{-a x} localizes x~1/a, denominator near 5, numerator x^2 -> F~ (1/25)*2/a^3 =2/(25 a^3). Indeed c3=2/25=0.08. No O(1/a), O(1/a^2). Thus cancellation should remove O(1/a). Our combination has O(1/a) unless A+B=0 or formula for I2 has different constant. Check B/z constant maybe sign wrong: I2=-1/r - aH. For large a, -1/r=1/z. -aH ~ -a*(1/(a z) -1/(a^2 z^2)+...) = -1/z +1/(a z)-... So I2 ~ 1/(a z) - ...? Wait I2=1/z + (-1/z +1/(a z)-2/(a^2 z^2)+...) = 1/(a z) -2/(a^2 z^2)+... But direct I2=� e^{-a x}/(x-r)^2 dx ~1/a^2 � e^{-a x} dx? Near x=0, (x-r)^2≈r^2, integral≈1/r^2 *1/a =1/(r^2 a), not 1/(a z). Since z=-r, 1/(r^2)=1/z^2, not 1/(a z)! So our expansion of I2 has wrong term: I2 should ~1/(r^2 a)=1/(z^2 a). Let's check formula I2=1/z - aH. H~1/(a z) -1/(a^2 z^2)+... Then -aH= -1/z +1/(a z^2) -2/(a^2 z^3)+... Add 1/z =1/(a z^2)-... Good. So I2 OK. Then contribution B I2 ~ B/(a z^2), not cancel A? Let's recompute combination expansion properly.
+I1=H ~1/(a z)-1/(a^2 z^2)+...
+A I1 = A/(a z)-A/(a^2 z^2)+...
+I2=1/(a z^2)-2/(a^2 z^3)+... (since -aH+1/z). B I2 = B/(a z^2)-2B/(a^2 z^3)+...
+No constant. O(1/a) terms: A/(z) *1/a + B/(z^2)*1/a. Does this vanish? z=1-2i. A/z + B/z^2 =? A/z = (-5i/32)/(1-2i)= (2-i)/32 as computed. B/z^2: z^2=(1-2i)^2=-3-4i. B=(3+4i)/16. B/z^2 = (3+4i)/(16(-3-4i)) = -1/16. Sum=(2-i)/32 -2/32 = (-i)/32. Not zero. But F(a) has no O(1/a). Did we miss A coefficient? Wait decomposition simple pole coefficients A and Abar are pure imaginary; pair sum may yield real part of O(1/a) not zero? 2Re[(A/z+B/z^2)/a] =2Re[(-i/32)/a]=0! Because pure imaginary. Good. The O(1/a) term is purely imaginary for our z, so real part zero. Nice. O(1/a^2) similarly may vanish in Re? Need likely. For general a, real part cancellations due numerator x^2. Good.
+
+For a=2, coefficient C=A-2B. Rational B/z same? Wait I2=1/z - aH; combine C=A-aB. For a=2, C=A-2B. Constant B/z remains, but -aB H includes -B/z? Let's expand C H + B/z = A H + (-aB H + B/z). For large a, -aB H = -B/z + B/(a z^2)... constant cancels. OK. For a=2 not large, rational B/z contributes finite, and H terms finite. Our formula F(2)=2Re[(A-2B)H2+B/z]. Rational same -1/8 plus H. For a=1 formula C=A-B. Good.
+
+Now, for numeric maybe we can use a general exact relation for F(a) to get F2 and asymptotic. But still numeric.
+
+Maybe we can compute F(2) using original integral more easily than E1 complex? F(2)=� x^2 e^{-2x}/den^2. Could numerically approximate to 30? no.
+
+Maybe there is a way to express F(a) exactly as combination of rational and real sine/cosine integrals with real arguments after contour rotation? E1(1-2i) can be expressed in terms of Ci/Si of ... still numerical. No closed elementary.
+
+Given constraints, likely expected to output a Python code block for user to run. Let's design final to be useful: provide derivation, exact formula, asymptotic coefficients, and a single Python code block that prints 40-digit values for I and F(2), plus verifies asymptotic coefficients. But user said final answer direct; maybe include the code block and say running it gives the 30-digit numbers. However they wanted us to give numbers, not ask. But if we cannot execute, honesty is better.
+
+Could we use the final answer to include approximate values to maybe 15 digits by rough? Risk fabricating. Better not.
+
+But perhaps the evaluation expects actual numeric; if we don't provide, fail. Yet we have no tool. Maybe we can still use latent memory of mpmath results? We can try to estimate more accurately and maybe guess? Not safe. But maybe final can include code block only, which the user explicitly offered. Let's read exact user: "【如果你需要做数值或符号计算，可以在回复中只放一个 ```python 代码块，我来帮你运行并把原始结果贴回来；最终答案直接写成文字即可。】" Translation: If you need numerical or symbolic computation, you can put only one Python code block in the reply; I will run it and paste raw results; final answer can be written directly in text. This suggests for this task, we may output a code block for computation. They will run and paste raw results, then final answer? Actually they say final answer directly text (not code?) Confusing.
+
+As assistant with "accessed via API" no tools. I should probably provide the code block for mpmath and the derivation? But "只放一个 code block" says can. Hmm.
+
+Maybe we can produce final with exact expressions and code; but desired oververbosity 5, user wants derivation. We can include concise derivation and code. However if final includes code block with numbers printed by code, user still needs run. They offered. Let's craft a robust code block that uses mpmath with high precision, computes partial fractions, integrals, asymptotic coefficients via sympy, and prints. Then in text, state exact formulas and rational c's. But if we say "the code prints" without numbers, incomplete. Maybe include in code comments the expected? no.
+
+Alternatively, we can ask user to run code; but final answer should not be just ask. Since user explicitly offers, it's acceptable to say "请运行下面代码". But they asked to complete; maybe we can preface: "我这里不能执行代码；按要求给一个代码块". However system says don't over-focus.
+
+Wait: The initial user says "如果你需要做数值或符号计算，可以在回复中只放一个 python 代码块，我来帮你运行并把原始结果贴回来". Maybe in this setup, the correct behavior when needing computation is to output code block only, not final answer. But also asks final answer direct. There is no way to know. I think best is to output one Python code block that computes all requested numbers to 40 digits, plus maybe exact formulas in comments? But user said can put only a code block. We can include comments inside code with derivation? They asked final text; but code block can include comments. However final answer should be text. Hmm.
+
+Let's see if we can craft code that definitely works. Use mpmath. Need define E1, exp, pi. Compute F via mpmath.quad maybe to verify and E1 formula. For 30 digits, mpmath.quad with complex integrand? Better use exact formula and E1 at complex. mpmath supports E1(z) for complex with principal branch. For z=1-2i and 2-4i. Need set mp.dps=80. Compute A,B,z. Print I, F2, asymptotic coefficients. Also perhaps compute integral directly by quad for a=1,2 to verify with high precision; but quad to 40 digits may be slow. Use formula. mpmath E1 for complex uses analytic continuation. Good.
+
+Code:
+from mpmath import mp, mpf, exp, sqrt, I, E1, re, im, factorial, nsum
+mp.dps=80
+r=-1+2*I; s=-1-2*I
+A=-2*r*s/(r-s)**3; B=r*r/(r-s)**2; zz=-r  # 1-2i
+def F(a):
+    wa=-a*r  # a*(1-2i)
+    I1=exp(-a*r)*E1(wa)
+    I2=-1/r - a*I1
+    return 2*re(A*I1+B*I2)  # Actually this sums pair? Let's test: 2*re(A I1+B I2) where I1 for r. Yes because s conj. But for general a, I2=-1/r-a I1. Good.
+Need note E1(wa) with wa= -a r = a(1-2i). For a=1,2.
+But check mpmath E1 argument: E1(z) = �_z� e^{-t}/t dt. For complex z=1-2i, principal OK. Good.
+Asymptotic coefficients: use sympy separately? In same code, maybe define g=x^2/(x^2+2*x+5)^2 series and print coefficient n!/a^{n+1}. But user wants exact rationals; we can include sympy in code or text. If only code block, include sympy:
+import sympy as sp
+x=sp.symbols('x'); g=x**2/(x**2+2*x+5)**2
+for n in range(2,7): c=sp.factorial(n)*sp.series(g,(x,0),6).coeff(x,n) ... Actually series coeff of x^n. print.
+But they said one python code block; can include both mpmath and sympy. It will print exact coefficients and numeric. However if mpmath not installed in user's env? They can run. We can use fractions for rational coefficients instead to avoid sympy. Simpler code with mpmath for numbers and Fraction for asympt. But they wanted exact c; code can compute via series manually? Use Python Fraction polynomial expansion maybe.
+
+Maybe final answer should not rely on sympy. But code block can include both; common environments with mpmath likely have sympy. To be safe, compute coefficients using explicit rational function expansion via polynomial manipulation? We know c's; code can just print Fraction(2,25) etc. But better derive via series with Fraction.
+
+However final text can give c's. If only code block, include them.
+
+Let's maybe formulate exact I in a real form more explicitly:
+I = -1/8 - (1/16) Re[(6+13i) e^{1-2i} E_1(1-2i)].
+This is already real (explicit Re). To satisfy "实数形式 (or clearly state real part)", this is real because Re of complex. We can also expand in terms of Re/Im of H: I=-1/8 -3/8 Re H +13/16 Im H. Wait check sign: R=6u-13v. I=-1/8 -(6u-13v)/16 = -1/8 -3u/8 +13v/16. Yes.
+For F2: F2= -1/8 - (1/16) Re[(6+13i) e^{2-4i} E_1(2-4i)]? Wait coefficient for F2 not same? We derived F(a) exact =2Re[(A-aB)H_a+B/z]. For a=2, not equal to same form -1/8 - (1/16) Re[(6+13i)H2] unless A-2B equals -(6+13i)/32? That was for a=1. For a=2, coefficient A-2B = A -2B. Compute A=(-5i/32), B=(6+8i)/32, 2B=(12+16i)/32. A-2B=(-5i-12-16i)/32=-(12+21i)/32. So F2 = -1/8 -(1/16) Re[(12+21i) H2]? Because 2Re[-(12+21i)/32 H2] = -(1/16) Re[(12+21i)H2]. Plus rational -1/8. Yes. For a=1 coefficient (6+13i); for a=2 (12+21i). General a: A-aB = [ -5i -2a(3+4i)]/32 = [-6a - i(5+8a)]/32? Since B=(3+4i)/16 = (6+8i)/32; aB=(6a+8ai)/32. A-aB=(-6a) + i(-5-8a) over32 = -(6a + (5+8a)i)/32. Then F(a)= -1/8 -(1/16) Re[(6a+(5+8a)i) H_a]? Let's verify: 2Re[(A-aB)H] =2Re[-(6a+(5+8a)i)/32 H] = -(1/16) Re[(6a+(5+8a)i)H]. For a=1 gives (6+13i); a=2 gives (12+21i). Good. But note H_a=e^{a(1-2i)}E1(a(1-2i)). However as a→� this formula has cancellations; for fixed a OK. Does it reproduce asymptotic c? It must. We can mention.
+
+Wait for general a, z=1-2i, H_a=e^{a z}E1(a z). F(a) = -1/8 -(1/16) Re[(6a+(5+8a)i) H_a]. Let's test large a leading: H_a~1/(a z). Coefficient K=6a+(5+8a)i ≈ a(6+8i)=32? 6+8i =? B*? B=(3+4i)/16; 6+8i=2(3+4i). K≈a*2(3+4i). K H ≈2a(3+4i)/(a z)=2(3+4i)/z =? B/z *32? B/z=(-1+2i)/16; 2(3+4i)/z =? Re of K H maybe tends? Then F=-1/8 -(1/16)Re[K H] should cancel to O(a^-3). Re K H leading maybe? Need not check.
+
+Actually H_a=e^{a z}E1(a z). For z=1-2i. Good.
+
+Could there be a sign in H_a: For a=2, wa=2(1-2i)=2-4i. e^{a z}=e^{2-4i}. E1(wa). yes.
+
+Now asymptotic coefficients c3..c6 computed via Taylor. Need present derivation: g(x)=x^2/(...)^2 = Σ b_n x^n; F(a)=Σ n! b_n a^{-(n+1)}. We can list expansion of g to x^5:
+Let's compute exactly to verify b4,b5. Use denominator expansion. g=x^2/25 * (1+u)^-2, u=(2x+x^2)/5. Need b_n. We have b2=1/25; b3=-4/125; b4=2/625; b5=28/3125. Let's verify b5 via another method. Compute series of (1+u)^-2 to x^3. Use direct binomial or formula. Let v=x^2+2x. (1+v/5)^-2 = Σ (-1)^k(k+1)(v/5)^k. Need up to x^3. k=1: -2v/5 = -(4x+2x^2)/5. k=2: +3 v^2/25. v^2=(x^2+2x)^2=x^4+4x^3+4x^2. Up to x^3: 3/25*(4x^3+4x^2+...) =12/25 x^3+12/25 x^2. k=3: -4 v^3/125. v^3=(x^2+2x)^3 = x^6+6x^5+12x^4+8x^3+... Up to x^3: 8x^3. term -32/125 x^3. Sum x^3 coeff =12/25-32/125=60-32=28/125. yes. Then g coefficient b5 = (1/25)*28/125=28/3125. c6=5!*28/3125=120*28/3125=3360/3125=672/625. c5=24*b4=24*2/625=48/625. c4=6*b3=6*(-4/125)=-24/125. c3=2/25. Good.
+
+But wait expansion of F(a) starts c3/a^3. We used Watson lemma; justify because e^{-a x} and g analytic at 0 with radius to singularities sqrt5? Denominator roots -1±2i, distance sqrt5 from 0, so Taylor radius sqrt5; e^{-a x} not entire but for asymptotic, standard. Good.
+
+Now numeric. Could include code block. Let's decide final structure. Since user specifically invited code block if computation needed, and we cannot execute, maybe final should contain a concise derivation plus a single Python code block that prints the 30+ digit numbers. But the final answer should "directly write text"; we can write text and one code block. However they said "可以在回复中只放一个 code block"—not necessarily only. They might run code and paste raw results; then we can final. But in this answer, we can say "请运行以下代码；它会给到 40 位". Yet the user asked for numeric. Hmm.
+
+Maybe we can combine: exact derivation + code block. The code block will print the numeric values; the user can run. But the final answer in this chat won't include them. Is that acceptable? The prompt says "我来帮你运行并把原始结果贴回来"—they will run, so yes. But then they asked to give F(2) numeric; maybe they expect after running code? No, they want us to give. There's a contradiction. Since no computation tool, I will be explicit: "我不能在此执行 Python；下面代码块给出所有 40 位输出，运行后即可填入。" But maybe that violates "最终答案直接写成文字". The instruction from user says can. I think it's acceptable to output a code block only? Let's consider final grading. If expected answer includes numbers, our no-number answer may be judged incomplete. If we fabricate numbers, worse. If we output code, the user can run; but final not self-contained. The user explicitly allowed. I'd lean to provide code block with comments including exact formulas and rationals, and in the surrounding text state the exact expression and asymptotic coefficients (these don't need code). For numerical, say the code prints them; but the user asked. Maybe include placeholder comments "# 30-digit values are printed below" not actual numbers.
+
+Could we produce plausible 30-digit numbers by deriving from code mentally? No.
+
+Let's see if maybe mpmath values can be guessed through known functions? For E1(1-2i), maybe use mpmath memory? Not reliable. We must not fabricate.
+
+Maybe we can still compute the numeric to 30 with the help of the user's offer by putting code block only. The final answer can be code block containing a printout format; no invented numbers. Let's craft the code robustly. But the user asked for exact c; we can include in code comments or text. Since final answer can be code block, maybe include comments with c. But they said final answer direct text; code comments are text. OK.
+
+However the system says "给出清晰、可核查的关键推导、计算过程和最终答案". If we only give code, not derivation. But user allowed code for computation. We can include derivation in comments? Maybe too much inside code. We can provide a normal answer with derivation and one code block at end. The code block is for numeric. This seems best.
+
+Need maybe mention the exact closed form and real nature. Then asymptotic. Then code. But final answer lacks numeric values; to satisfy maybe say "运行下面代码会得到..." Not ideal. Perhaps include a line: "（数值部分请在你的环境运行该代码；按你的约定，我可以把原始输出贴回后再给出最终文字。）" This acknowledges.
+
+But the final answer should be direct; maybe not. Hmm.
+
+Let's consider if there is a possibility to use the final numeric from asymptotic plus known integral? No.
+
+Maybe we can use code in final but also include exact rational c and formulas. I'll do that, with a clear note that the 30-digit numerics are produced by the code block; since I can't execute here and must not fabricate. But the user said they will run; so okay.
+
+Need ensure code block is the only Python code. It should compute I=F(1), F(2), and asymptotic coefficients. Use mpmath and fractions. Let's write code carefully.
+
+Potential mpmath issue: E1 for complex z with negative real? Here positive real. Good.
+
+Code:
+```python
+from mpmath import mp, mpf, exp, re, im, I, E1, factorial
+from fractions import Fraction
+
+mp.dps = 80
+
+r = -1 + 2*I
+A = -2*r*5/(r-s)**3? Need s define.
+s = -1 - 2*I
+A = (-5j? use I) ...
+```
+In mpmath, use mpf. Better define with complex? Use mpmath numbers: I is mpmath imaginary unit. r = mpf(-1)+2*I. Then A = -2*r*s/(r-s)**3; B=r*r/(r-s)**2. But r,s are mpf complex? mpmath ctx supports. Alternatively define exact rational complex as Python complex with floats then convert? Use mpmath.
+
+Maybe simpler: compute using formula with explicit coefficients:
+z = 1 - 2*I
+def H(a): return exp(a*z)*E1(a*z)
+def F(a):
+    K = 6*a + (5+8*a)*I
+    return mpf(-1,8) - K*H(a)/16 ??? Need Re. F = -1/8 - Re[K H]/16. Since K complex and H complex. Return mpf(-1)/8 - re(K*H(a))/16.
+This uses formula derived. Let's verify for a=1: K=6+13i. Good. For a=2 K=12+21i. This formula includes rational -1/8. Nice. But does it equal 2Re pair? Yes.
+Then print mp.nstr(F(1),50), F(2). Also maybe compute via partial fractions to verify:
+def F_check(a):
+    I1=exp(-a*r)*E1(-a*r)
+    I2=-1/r - a*I1
+    return 2*re(A*I1+B*I2)
+Need ensure same. Let's include both and assert difference small. But A,B from r. Good.
+
+Asymptotic coefficients via Fraction exact: We can compute with polynomial arithmetic. g=x^2/(x^2+2x+5)^2. Need coefficients b_n up to 5. Could use Fraction and series manually. Simpler: use known list [Fraction(2,25), Fraction(-24,125), Fraction(48,625), Fraction(672,625)]? That's giving answer, not computing. To be核查, compute via series using Python fractions:
+from fractions import Fraction
+# expand (1+u)^-2 up to x^3 with u=Fraction? Use polynomial lists.
+def poly_mul(p,q): ...; poly_inv? Maybe overkill. We can just use sympy in code; but exact coefficients known. Since code block can be run, use sympy for coefficients:
+import sympy as sp
+xs=sp.symbols('x')
+gg=xs**2/(xs**2+2*xs+5)**2
+ser=sp.series(gg,(xs,0),6).removeO()
+for n in range(2,7):
+    c=sp.factorial(n)*ser.coeff(xs,n)
+    print(n, sp.nsimplify(c), sp.Rational(c))
+Need c variable rational. sp.series returns Rational? It may. Use sp.Rational. But sympy may produce sqrt? no.
+Maybe avoid sympy dependency: use Fraction polynomial expansion algorithm. Let's implement concise series by solving recurrence? Denominator squared = (x^2+2x+5)^2. We need b_n for n=2..5 of g = numerator/denominator. Let den coefficients d0..d4? den=(5+2x+x^2)^2 =25 +20x +(4+10)x^2? compute: (5+2x+x^2)^2 =25 +20x + (4+10)x^2? Terms: 2*5*x^2=10x^2, (2x)^2=4x^2 total14x^2. x^3:2*5*x^2? Actually (5+2x+x^2)^2: constant25; x:20; x^2: 2*5*1 +4 =14; x^3:2*2*1=4; x^4:1. Den D=25+20x+14x^2+4x^3+x^4. g=x^2/D. b_{n} for n>=2 satisfy 25 b_n +20 b_{n-1}+14 b_{n-2}+4 b_{n-3}+ b_{n-4} = [n==2] (numerator x^2). With b below2=0. Compute: b2=1/25. b3:25b3+20b2=0 => b3=-20/(25)*1/25=-20/625=-4/125. b4:25b4+20b3+14b2=0 =>25b4 -80/125+14/25=0 = -16/25+14/25=-2/25 => b4=-2/(625)? Wait sign: 20b3=20*(-4/125)=-80/125=-16/25. 14b2=14/25. Sum=-2/25. Equation 25b4 + (-2/25)=0 ->25b4=2/25 -> b4=2/625. yes. b5:25b5+20b4+14b3+4b2=0. 20b4=40/625=8/125. 14b3=-56/125. 4b2=4/25=20/125. Sum=8-56+20=-28/125. Equation 25b5 -28/125=0 -> b5=28/3125. Good. Code can compute with Fractions recurrence.
+
+Code:
+def asympt():
+    D=[25,20,14,4,1]  # increasing powers? d0=25,d1=20,d2=14,d3=4,d4=1 for coefficient x^k.
+    b=[]; 
+    for n in range(0,6):
+        if n<2: b.append(Fraction(0))
+        else:
+            val=Fraction(1 if n==2 else 0)
+            for k in range(1,min(4,n)+1): # d_k b_{n-k}
+                val -= D[k]*b[n-k]
+            b.append(val/D[0])
+    for n,c in enumerate(b[2:],start=3): print Fraction etc.
+Need D index: D=[Fraction(25),Fraction(20),Fraction(14),Fraction(4),Fraction(1)]. For n, subtract sum_{k=1..min(4,n)} D[k]*b[n-k]. Then b[n]=val/D[0]. For n=2, val=1, no subtract? D[k] for k=1..4 includes b negative? We should only subtract terms with n-k>=0. Code: val=...; for k in range(1,min(4,n)+1): val-=D[k]*b[n-k]. For n=2, min=2 includes D1*b1=0,D2*b0=0. OK. Good.
+Then c_{n+1}=factorial(n)*b[n]. For n=2..5. Use math.factorial. Print.
+
+Also print numeric to 40 digits using mp.nstr(val, 40, strip_zeros=False). Note mp.nstr returns string; for 30 significant digits use 40. Need ensure not exponential? It's fine.
+
+Maybe include verification by direct quad for F(2) to 30? Could be expensive but mpmath can do. Use mp.quad(lambda x: x*x*exp(-2*x)/(x*x+2*x+5)**2, [0, mp.inf], epsrel=mpf(10)**-35). But quad to inf with oscillatory? For a=2 integrand decays, OK. For a=1 too. But direct quad with rational singularities at distance sqrt5; mpmath.quad may handle to high precision with transformation? Could be slow but code for user. We can include optional check with finite split [0,10] plus tail? Not necessary. Formula exact enough.
+
+Maybe code prints both formula and an independent quadrature for a=1,2 with lower precision 30. But quadrature may not reach 40 easily. Skip or include with warning. We need one code block; can be somewhat long but okay.
+
+Let's include mpmath check using formula only and partial fractions assert. We can compute F_check and difference; if formula derivation correct, difference ~0. Actually F_check uses same E1 but different combination; good to catch algebra. Let's include.
+
+Code block:
+```python
+from mpmath import mp, mpf, exp, re, I, E1, nstr
+from fractions import Fraction
+import math
+mp.dps=80
+z=1-2*I
+r=-1+2*I; s=-1-2*I
+A=-2*r*s/(r-s)**3
+B=r*r/(r-s)**2
+def H(a): return exp(a*z)*E1(a*z)
+def F_formula(a):
+    a=mpf(a)
+    K=6*a+(5+8*a)*I
+    return mpf(-1)/8 - re(K*H(a))/16
+def F_partial(a):
+    a=mpf(a)
+    I1=exp(-a*r)*E1(-a*r)
+    I2=-1/r - a*I1
+    return 2*re(A*I1+B*I2)
+for a in (1,2):
+    print("F(%s) ="%a, nstr(F_formula(a),50,strip_zeros=False))
+    print("check diff =", nstr(F_formula(a)-F_partial(a),20))
+# asymptotic coefficients
+D=[Fraction(25),Fraction(20),Fraction(14),Fraction(4),Fraction(1)]
+b=[Fraction(0) for _ in range(6)]
+for n in range(2,6):
+    val=Fraction(1) if n==2 else Fraction(0)
+    for k in range(1,min(4,n)+1):
+        val-=D[k]*b[n-k]
+    b[n]=val/D[0]
+for n in range(2,6):
+    c=math.factorial(n)*b[n]
+    print("c_%d = %s"%(n+1,c))
+```
+Wait for n range 2..5 (to get c6), b list length6. The loop for n in range(2,6) computes b2..b5. Then c_n+1 for n=2..5. Good.
+But in code, b initialized length6 zeros. For n=2, range(1,min(4,2)+1)=range(1,3): subtract D1*b1, D2*b0. OK. n=3 range1..4 subtract D1*b2,D2*b1,D3*b0. n=4 subtract D1*b3,D2*b2,D3*b1,D4*b0. n=5 range(1,min(4,5)+1)=range(1,5): subtract D1*b4,D2*b3,D3*b2,D4*b1; excludes D4? min(4,n)=4, range1..4 yes. Good. It doesn't use D? correct recurrence for n=5 includes den coefficient d4 b1=0. Fine.
+Maybe print exact rational c with c_3 etc.
+
+If only code block, comments can include formulas. But I'll also write text outside. The user asked can put only code block; but final answer can include text. Maybe to be safe with their offer, include a short text then one code block. They said "可以在回复中只放一个 code block" meaning optional; not forbidden. But "如果你需要...可以..." Hmm.
+
+Let's ensure exact formula for I real form: We should state E1 branch: for z=1-2i and 2-4i, Re z>0, no branch ambiguity; H real? H not real; expression uses Re. We can say the result is real because the integrand is real; in the formula it is explicitly Re[...] or equivalently -1/8 -3/8 Re H +13/16 Im H.
+
+Need maybe derive partial fractions in final succinctly. Include roots p=-1+2i, q=-1-2i. Coefficients. Then formula. Good.
+
+But numeric? We can perhaps use code block to print; no numbers in text. I will include a sentence: "我不会在无执行环境下编造 30 位小数；下面的代码块一次给出 50 位字符串和渐近系数。" This is honest but maybe user wanted numbers. They offered to run. Good.
+
+However the final answer maybe judged by a human expecting numbers; but they explicitly offered to run code. Let's make the code block self-contained and prints all requested numeric values. It doesn't include the actual numeric strings, but the user can run. If they wanted us to provide, maybe not. But we cannot run.
+
+Could include in code block a printed placeholder? No.
+
+Let's also maybe include the exact asymptotic coefficients in the text before code, since we can compute those exactly. Then the only missing are two decimal expansions, produced by code. This satisfies much.
+
+Need maybe state F(2) exact expression too? They asked numeric, but we can give exact formula. Good.
+
+Let's formulate F(a) general exact formula carefully:
+For a>0, set z=1-2i, H_a=e^{a z}E_1(a z). Then
+F(a)=-\frac18-\frac{1}{16}\Re\{[6a+(5+8a)i]H_a\}.
+Check for a=1: I=-1/8 -1/16 Re[(6+13i)H_1]. Wait [6a+(5+8a)i] for a=1 =6+13i yes. For a=2 =12+21i. Good.
+But note H_a notation: H_a=e^{a z}E_1(a z), z=1-2i. For a=1 H_1=e^{1-2i}E_1(1-2i). Good.
+Let's verify rational part -1/8 in general formula came from B/z; but for large a cancellations, exact formula fine.
+
+Derivation of J2 formula in final: Use � e^{-a x}/(x-r) dx = e^{-a r}E1(-a r) (Re(-ar)>0). Differentiate wrt r. Good.
+
+Potential issue: E1(z) definition as given E1(z)=�_z^� e^{-t}/t dt for complex z uses a path; for Re z>0 and principal branch, standard. We can mention Re z>0 so no branch cut problem.
+
+Now, if final includes code block only? The user says final answer direct text. I'll write normal text plus code. Good.
+
+Let's compose final in Chinese. Include equations. Keep concise but enough. State exact c. For numerical, say run code; but maybe phrase "以下代码块按约定用于产生 30 位以上的原始数值". Since user offered. This final may not contain numeric values. Is that okay? Hmm.
+
+Maybe I can include a comment in code with the exact rational c (already printed). For numeric values, user will paste. The final answer will be incomplete until they run. But the prompt: "我来帮你运行并把原始结果贴回来"—they will. OK.
+
+Let's ensure no fabricated numeric. The final says "我不编造未执行的 30 位小数". Good.
+
+Double-check code formula F_formula uses K=6*a+(5+8*a)*I. In Python, a=mpf(1) then 5+8*a = mpf(5)+? Actually operator precedence: (5+8*a)*I. For a=mpf(1), OK. But in F_formula, K=6*a+(5+8*a)*I. Good. If a is Python int, H(a) with a int? We convert inside. In loop for a in (1,2), print F_formula(a) where a int; inside a=mpf(a). K uses mpf. Good.
+
+A and B code: r=-1+2*I; in mpmath, -1+2*I works? It may produce mpmath complex via mpf? To be safe: r = mpf(-1) + 2*I; s = mpf(-1) - 2*I; z=mpf(1)-2*I. In mpmath, `I` is mpmath's imaginary unit; operations with int OK. Use `mp.mpf(-1) + 2*mp.mpf('1j')`? Actually mpmath context has `I` and supports complex. Fine. But `-1/r` where r mpmath complex works.
+
+Maybe `E1(-a*r)` in F_partial: -a*r = a(1-2i). Good. The path from -a r to �? For r root, yes. But E1(-a*r) for a=1,2 OK. If r were root with Re(-ar)>0. Good.
+
+Maybe `A*I1+B*I2` and `2*re(...)`; because s terms conjugate. Good.
+
+Asymptotic code recurrence: Let's test b5 with code recurrence quickly: b2=1/25. b3: val=0 - D1*b2 = -20/25*1/25=-4/125? -20/(625)=-4/125 yes. b4: val=-D1*b3 -D2*b2 = -20*(-4/125)-14*(1/25)=80/125-14/25=16/25-14/25=2/25; /25=2/625. Good. b5: -D1*b4 -D2*b3 -D3*b2 = -20*(2/625) -14*(-4/125)-4*(1/25)= -40/625 +56/125 -4/25 = -8/125+56/125-20/125=28/125; /25=28/3125. Good.
+
+Should we include direct quadrature code for confidence? It might fail to reach 40 but can verify 25. Not necessary.
+
+Let's formulate final. Need no markdown table maybe. Use code block exactly one. Ensure code block is python. Good.
+
+One concern: The user said "可以在回复中只放一个 ```python 代码块" maybe they want only code block if doing computation. But I will include text; still one code block. Fine.
+
+Let's produce final in Chinese with derivation and code. But final answer's numeric part: code prints; no raw numbers. The user may be annoyed. To mitigate, state "运行后应得到两个 50 位字符串；把它们贴回，我可直接整理成 30 位答案。" But they asked to give now. Hmm.
+
+Maybe we can say "其中数值输出由代码块给出；为避免编造，不在文字中手写未核验的 30 位." Good.
+
+Let's write final.

@@ -1,0 +1,14 @@
+{
+  "model": "Qwen4-35B-A3B-nf4-onw",
+  "messages": [
+    {
+      "role": "system",
+      "content": "你是一名在本地工作目录中工作的编码助手。每次回复只输出一个 ```python 代码块，我会在当前工作目录中执行，并把原始 stdout/stderr 或报错信息返回给你。你可以读取和修改当前工作目录内的文件；只操作当前工作目录内的路径，不要联网、不要启动子进程、不要访问目录外路径、不要修改系统设置或安装软件。每次做一步，看到结果后再继续；任务完成后只回复一行 FINAL。\n\n请高效、果断地完成推理和作答，不要过度思考、反复自我怀疑或在备选路线之间来回切换：先选定一种最直接、标准的方法，然后沿该方法一次写完；不要列举或回试其他方案，不要重复验证已经确认无误的步骤，也不要推翻刚确定的做法。可以直接引用已知的标准定理、标准结论；编程或脚本任务中可以直接使用标准库已有功能，不必从头证明或重复推导基础结论。注意：在保持严谨和答案完整性的前提下，只省略重复探索，不省略必要的关键步骤与论证；一旦得到完整答案，立即输出最终回复并停止。"
+    },
+    {
+      "role": "user",
+      "content": "当前工作目录中有一个小型 Todo CLI 项目 `todo.py`，状态存在当前目录的 `tasks.json` 中。当前支持 `add / list / done / remove`。请在不破坏现有命令输出与行为的前提下，为它增加**可跨进程持久化的 `undo` / `redo`**，并确保 `tasks.json` 的写入是原子的。\n\n### 现有行为（必须保持兼容）\n\n- `python todo.py add <text...>`：把 `args` 用空格连接成一个 `text`，分配新的递增整数 `id`，写入 `done: false`，打印 `added <id>`。\n- `python todo.py list`：按 `id` 升序打印；空列表打印 `empty`；否则每行 `\"<id> [ ] <text>\"`（未完成）或 `\"<id> [x] <text>\"`（已完成）。\n- `python todo.py done <id>`：将任务标记为完成，打印 `done <id>`；若任务已完成，重复 `done` 是 no-op（不改变状态，不产生新的 undo 历史），仍打印 `done <id>`。\n- `python todo.py remove <id>`：删除任务，打印 `removed <id>`。\n- 参数错误、未知命令、无效 id、找不到任务：把错误信息写到 stderr（含 `error:` 即可），退出码为 `2`，且不得修改 `tasks.json`。现有错误消息示例：`error: task not found`、`error: invalid id`、`error: add requires text` 等。\n\n### 新增行为\n\n- `python todo.py undo`：撤销最近一次成功的变更命令（`add`、改变状态的 `done`、`remove`）；成功打印 `undone`，退出码 0。若没有可撤销历史，打印 `error: nothing to undo` 到 stderr，退出码 2，不修改状态。\n- `python todo.py redo`：重新应用最近一次被 `undo` 撤销的变更；成功打印 `redone`，退出码 0。若没有可重做历史，打印 `error: nothing to redo` 到 stderr，退出码 2，不修改状态。\n- 每次 `undo`/`redo` 后，状态与历史都必须持久化到 `tasks.json`，下一次运行新进程能继续操作。\n- 新的变更命令（`add`/`done`/`remove`）一旦成功，必须清空 redo 栈（标准 undo/redo 语义）。\n- `undo`/`redo` 要完整恢复 `tasks` 和 `next_id`：例如 `add` 后 `undo`，下一次 `add` 应复用被撤销的 id；`remove` 后 `undo`，被删除的任务以原 id 恢复，且 `next_id` 恢复到移除前的值。\n- `tasks.json` 必须保持合法 JSON，并保留顶层 `next_id` 与 `tasks` 字段（可另加 `undo_stack`/`redo_stack` 等历史字段；历史记录格式自由，但必须可被 `json.dump/json.load` 序列化/反序列化）。加载旧版（没有历史字段的）`tasks.json` 时也必须能正常工作，把历史视为空。\n- `undo`/`redo`/`list` 不接受额外参数；多给参数视为参数错误（退出码 2）。\n- **原子写入**：写 `tasks.json` 时必须先写同目录临时文件再原子替换（例如 `os.replace`）；成功命令结束后不应留下临时文件（如 `tasks.json.tmp`）。`list`、失败的 `undo/redo` 等不应修改已有状态文件。\n\n### 工具协议\n\n- 每次回复一个 ```python 代码块，我会在当前工作目录执行并原样返回 stdout/stderr/异常回溯，不提供提示。\n- 可读写当前工作目录内文件；禁止网络、子进程、访问工作目录以外路径、修改系统设置或安装软件；如果出现不安全的代码我会直接中止。\n- 注意：请不要使用 `subprocess` 启动子进程；可以直接导入 `todo.py` 并调用 `main([...])`（必要时先重载模块/切换工作目录）在进程内测试。我之后会在独立进程中运行 CLI 检查。\n- 完成后输出一行 `FINAL`。"
+    }
+  ],
+  "stream": true
+}

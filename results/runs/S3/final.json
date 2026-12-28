@@ -1,0 +1,14 @@
+{
+  "run_id": "S3",
+  "qid": "S3",
+  "category": "science",
+  "setting": "default",
+  "status": "completed",
+  "attempts": 1,
+  "last_attempt_dir": "results/runs/S3/attempts/attempt_01",
+  "error": null,
+  "finished_at": "2026-12-28T02:02:46+00:00",
+  "graded": false,
+  "grading_ledger": "results/grading/S3.md",
+  "score": null
+}

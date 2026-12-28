@@ -1,0 +1,13 @@
+{
+  "run_id": "MP5_pure",
+  "qid": "MP5",
+  "category": "math_physics",
+  "setting": "pure",
+  "status": "completed",
+  "error": "",
+  "api_calls": 1,
+  "code_turns": 0,
+  "latest_solution_syntax_ok": null,
+  "elapsed_seconds": 2629.66,
+  "finished_at": "2026-12-28T00:23:01+00:00"
+}

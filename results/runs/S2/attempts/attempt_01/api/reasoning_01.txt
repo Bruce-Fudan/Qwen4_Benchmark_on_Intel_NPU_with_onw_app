@@ -1,0 +1,235 @@
+We need to carefully compute.
+
+Given contact matrix C = [[3,2],[1,2]], N1=1000, N2=2000.
+
+Next generation matrix M_{ij} = number of secondary infections in group i caused by one infectious individual in group j, over infectious period. Standard: M_{ij} = β D * (number of contacts per day of group j individuals with group i) * (susceptible proportion). But we need to be careful: C_{ij} = average contacts per day of a group i person with group j people. For the NGM, we need contact rate of group j individuals with group i individuals: that's C_{ji}. Also need to normalize per capita? The problem says "一名组 j 的感染者在整个传染期内平均导致的组 i 的新感染人数" — a group j infectious person contacts C_{ji} group-i people per day, each with probability β per contact, over D days. So M_{ji} = β D C_{ji}, i.e., M = β D C^T.
+
+Hmm, but wait. There's a subtlety: some formulations normalize by dividing by group size. Let's check the conservation statement: N1 C12 = N2 C21: 1000*2 = 2000*1 = 2000. Yes consistent. That's just symmetry of total cross contacts.
+
+Actually there's another common formulation: the "contact matrix" as a matrix of per-day contacts, and the mixing matrix A_{ij} = N_i C_{ij} / N_j? Hmm. Let's think: the standard mass-action approach: force of infection on group i from group j infectious: λ = β * (contacts) ... Let's just take the definition given: M_{ij} = β D C_{ji} (since a group-j infectious person has C_{ji} contacts/day with group i). Actually careful: C_{ji} is defined as average contacts per day of a group j person with group i people. Yes, so a group j infectious individual makes C_{ji} contacts per day with group i susceptible people (fully susceptible population). Each contact transmits with prob β. Over D days, expected number of transmissions = β D C_{ji}.
+
+So β D = 0.05*10 = 0.5.
+
+M = 0.5 * C^T = 0.5 * [[3,1],[2,2]] = [[1.5, 0.5],[1.0, 1.0]].
+
+So M = [[1.5, 0.5],[1, 1]].
+
+Eigenvalues: trace = 2.5, det = 1.5*1 - 0.5*1 = 1.5 - 0.5 = 1.0. Char: λ² - 2.5λ + 1 = 0 → λ = [2.5 ± sqrt(6.25-4)]/2 = [2.5 ± 1.5]/2 → λ = 2 or 0.5.
+
+R0 = 2.
+
+Right eigenvector for λ=2: (M - 2I)v = 0: [[-0.5, 0.5],[1, -1]] v = 0 → -0.5 v1 + 0.5 v2 = 0 → v1 = v2. So right eigenvector � (1,1).
+
+Left eigenvector: w M = 2 w: w = (w1,w2): 1.5 w1 + 1 w2 = 2 w1 → 0.5 w1 ... let's do: (w M)_1 = 1.5 w1 + 1.0 w2 = 2 w1 → w2 = 0.5 w1. (w M)_2 = 0.5 w1 + 1.0 w2 = 2 w2 → 0.5 w1 = w2. Consistent. So w � (1, 0.5) � (2,1). So left eigenvector � (2,1).
+
+Interpretation: Right eigenvector (1,1): the stable age/infection distribution — in exponential growth early phase, the incidence/infection numbers ratio I1:I2 = 1:1, i.e., equal numbers of infected in the two groups. Note: this is for the number of new infections (or prevalent infections in the growing phase), independent of group sizes. So the ratio of infections is 1000 young : ... wait it says the number of infected in group 1 equals number in group 2: I1:I2 = 1:1. Given N1=1000, N2=2000, that means attack proportions: among infected, half young and half old; prevalence in group 1 is 2× that in group 2 per capita.
+
+Left eigenvector (2,1): reproductive value — group 1 (young) has twice the reproductive value of group 2. So group 1 has higher reproductive value: each infection in the young generates more future infections (weighted by future generations) than in the old. So targeting the young saves more疫苗.
+
+Let's double check the "reproductive value" definition: left eigenvector of M gives reproductive value v_i of group i. Yes.
+
+Part 2: uniform vaccination proportion v, s = 1-v both groups. R_eff = (1-v) R0 = 2(1-v) ≤ 1 → v ≥ 0.5. So minimal v = 0.5. Total vaccinated = 0.5*3000 = 1500. (That's the critical vaccination coverage in the "same proportion in both groups" formulation — note that the naive herd immunity formula 1 - 1/R0 = 0.5 coincides here because s equal in both groups.)
+
+Part 3: with s_i = 1 - v_i, we need �(diag(s) M) ≤ 1 with minimum total N1 v1 + N2 v2 = 1000 v1 + 2000 v2.
+
+We need to minimize cost subject to � ≤ 1. The optimum: since �(diag(s)M) is decreasing in s, and we need minimum sum of "vaccinated persons". Intuition: vaccinate the group with higher reproductive value (group 1, weight 2) preferentially? Wait — cost per person: group 2 people cost 2 per person (N2=2000 means each vaccinated old person counts same as one young person, weight 1 each in "total number of people"). Hmm, "总接种人数 N1 v1 + N2 v2" is just total number of people vaccinated, each person counts as 1. So the "cost" per vaccinated person is 1 in both groups. So we want to choose which individuals to vaccinate to minimize number of people vaccinated to get � ≤ 1. Since reducing s_i by a given amount... The sensitivity: to first order, dρ = w^T d(diag(s) M) v /(w^T v) where v, w right/left eigenvectors. Actually for matrix M(s) = diag(s) M, dM = diag(ds) M. Then dρ = (w^T diag(ds) M v)/(w^T v) = Σ_i w_i v_i (ds_i) M_{ij}... hmm let's be careful.
+
+Standard: for a matrix A with simple eigenvalue �, right eigenvector v, left eigenvector w, perturbation dA: dρ = w^T dA v / (w^T v).
+
+Here A = diag(s)M, dA = diag(ds) M where ds_i is change in s_i. So dρ = Σ_i w_i (ds_i) (M v)_i / (w^T v).
+
+At the solution with �=1, we want to find which group to reduce s in (i.e., vaccinate) to get the largest decrease in � per unit reduction in s? But careful: reducing s_i is not "per unit" comparable because the effect depends on M v which involves absolute numbers... Hmm. Let's think: the effect on � of changing s_i is proportional to (M v)_i = Σ_j M_{ij} v_j, which is the total "output" of group i weighted by the right eigenvector. Then the marginal effect per unit change of s_i is w_i (Mv)_i. So we should vaccinate the group with larger w_i (Mv)_i per unit change in s_i. But then we must convert into "number of people vaccinated": Δv_i corresponds to Δs_i = -Δv_i. Number of people = N_i Δv_i = -N_i Δs_i. So marginal effect per person vaccinated in group i = N_i * w_i (Mv)_i. Wait: effect per unit Δs_i times number of people = ... Let's define: dρ per unit reduction in s_i is g_i = w_i (Mv)_i / (w^T v) (times 1 for Δs_i = -1... ). To reduce � by a fixed amount using the fewest people: choose i maximizing g_i * N_i? Hmm: reducing s_i by amount δ_i reduces � by Σ g_i δ_i. Number of people used = Σ N_i δ_i. So minimize Σ N_i δ_i s.t. Σ g_i δ_i = g (fixed). So choose group with max g_i/N_i. So we vaccinate the group maximizing w_i (Mv)_i / N_i.
+
+Hmm, but this is a local (first-order) argument. For a 2x2 problem we can just solve exactly. Let's do the exact analysis.
+
+M = [[1.5, 0.5],[1, 1]]. Let s1, s2 ≥ 0 (we allow up to full). A = diag(s) M = [[1.5 s1, 0.5 s1],[s2, s2]].
+
+Trace T = 1.5 s1 + s2. Det = 1.5 s1 s2 - 0.5 s1 s2 = 1.0 s1 s2 = s1 s2.
+
+Eigenvalue λ satisfies λ² - T λ + det = 0 → � = [T + sqrt(T² - 4 det)]/2.
+
+Condition � ≤ 1 � (since � ≥ 0, and � ≤ 1 iff char poly at 1 is ≥0 and ... ) For a 2x2 nonneg matrix with T ≥ 0, det ≥ 0, � ≤ 1 � 1 - T + det ≥ 0 and 1 + T + det ≥ 0 (latter automatic). Actually condition: the polynomial p(λ)=λ² - Tλ + det has roots with |λ| ≤ 1 iff p(1) ≥ 0 and p(-1) ≥ 0 and det ≤ 1. p(1) = 1 - T + det ≥ 0; p(-1) = 1 + T + det ≥ 0 (auto since T, det ≥ 0). det = s1 s2 ≤ 1 (auto if s ≤ 1). So condition: 1 - (1.5 s1 + s2) + s1 s2 ≥ 0, i.e., 1.5 s1 + s2 - s1 s2 ≤ 1.
+
+Minimize cost = 1000 v1 + 2000 v2 = 1000(1-s1) + 2000(1-s2) = 3000 - (1000 s1 + 2000 s2), i.e., maximize 1000 s1 + 2000 s2 subject to 1.5 s1 + s2 - s1 s2 ≤ 1, 0 ≤ s_i ≤ 1.
+
+Maximize f = 1000 s1 + 2000 s2 subject to constraint g = 1.5 s1 + s2 - s1 s2 ≤ 1.
+
+Since f increases with both s1 and s2, and the constraint region: is g increasing in s1? �g/�s1 = 1.5 - s2 > 0 (since s2 ≤ 1). �g/�s2 = 1 - s1 ≥ 0. So g is increasing in both (nondecreasing in s2 when s1=1). So the optimum is on the boundary g = 1 (unless s1=s2=1 gives g = 1.5+1-1=1.5 >1, not feasible).
+
+So we need maximize f subject to 1.5 s1 + s2 - s1 s2 = 1.
+
+Parametrize: from constraint: s2 (1 - s1) = 1 - 1.5 s1 → s2 = (1 - 1.5 s1)/(1 - s1), valid for s1 < 1 (need s2 ≥ 0 → s1 ≤ 2/3).
+
+f = 1000 s1 + 2000 (1 - 1.5 s1)/(1 - s1).
+
+Let x = s1 ∈ [0, 2/3]. f(x) = 1000 x + 2000 (1 - 1.5x)/(1-x).
+
+Compute derivative: d/dx [ (1 - 1.5x)/(1-x) ] = [(-1.5)(1-x) + (1-1.5x)] / (1-x)² ... careful: derivative of numerator u = 1-1.5x, u' = -1.5; v = 1-x, v' = -1. d/dx (u/v) = (u'v - u v')/v² = (-1.5(1-x) - (1-1.5x)(-1))/(1-x)² = (-1.5 + 1.5x + 1 - 1.5x)/(1-x)² = (-0.5)/(1-x)².
+
+So f'(x) = 1000 + 2000 * (-0.5)/(1-x)² = 1000 - 1000/(1-x)².
+
+Set = 0: (1-x)² = 1 → 1-x = 1 → x = 0. Or 1-x = -1 → x=2. So f'(x) = 1000[1 - 1/(1-x)²] ≤ 0 for x ≥ 0 in [0,2/3] (since (1-x)² ≤ 1 for x∈[0,2/3]... wait (1-x)² with x ∈ [0, 2/3] gives (1-x) ∈ [1/3, 1], so (1-x)² ≤ 1, hence 1/(1-x)² ≥ 1, so f' ≤ 0). So f is decreasing on [0, 2/3]. Max at x = 0: s1 = 0, then s2 = (1-0)/(1-0) = 1. So s1 = 0, s2 = 1: vaccinate ALL young, none old.
+
+f = 0 + 2000*1 = 2000. Cost = 3000 - 2000 = 1000. So v1 = 1, v2 = 0, total vaccinated = 1000 people, 1000/3000 = 33.3%.
+
+Check: with s1 = 0, s2 = 1: A = diag(0,1)M = [[0,0],[1,1]]. Eigenvalues 0 and 1. � = 1. ✓. Hmm, � = 1 exactly, so R_eff ≤ 1 satisfied (equality). So minimum total = 1000 (all of group 1), which is 1/3 of total population.
+
+But wait: is this the true optimum or is the boundary solution at x=0 unique? f decreasing means yes, best is s1=0. Let's double check: at s1 = 0, s2 = 1, cost = 1000*1 + 2000*0 = 1000. Compare with uniform v=0.5: cost 1500. Compare with vaccinating all old only: s1=1, s2=0: A = [[1.5, 0.5],[0,0]], � = 1.5 > 1. Not feasible. Indeed.
+
+So answer part 3: v1 = 1, v2 = 0, total = 1000 people = 33.3% of total population. Note the degeneracy: it's a corner solution. Interesting — vaccinating the entire young group suffices because young are the "source" of ... Let's double-check with interpretation: with s1 = 0, the young can't be infected; then infections only circulate among old: old-old transmission: a group-2 infectious person makes C22=2 contacts/day with old, β D = 0.5 → 1.0. So R = 1 exactly, borderline. Right.
+
+Hmm, but let's double check whether "minimum total number vaccinated" might prefer mixed solutions with strict inequality... We computed f decreasing so only s1=0 optimum. Also should we consider s2 could exceed... s2 ≤ 1 (max 2000 vaccinated). Yes.
+
+But also consider: could it be better to vaccinate less than all young and some old? f decreasing in x on [0,2/3] means at x=0 we get max f = 2000, and any x>0 gives less. Since cost = 3000 - f, cost is minimized at x=0 → 1000. So unique optimum: vaccinate all 1000 young, zero old. Actually careful: f is strictly decreasing on (0,2/3) since f' <0 except at x=0. So yes unique.
+
+Hmm, but note the first-order marginal analysis: w_i (Mv)_i / N_i. Let's compute at the R0 eigenvector: v=(1,1), w=(2,1) (normalized w^T v = 2+1=3). (Mv) = M(1,1)^T = (2,2). So marginal effect per unit Δs_i: g_i = w_i (Mv)_i/(w^Tv) = (2*2)/3 = 4/3 for i=1, (1*2)/3 = 2/3 for i=2. Per person: g_i N_i: group1: 4/3*1000 = 1333; group2: 2/3*2000=1333. Equal! Interesting — so first-order they're equal, consistent with the degeneracy/corner structure. Actually the equality of marginal per-person effects: w_i (Mv)_i / N_i equal for both groups. Hmm, that's a coincidence? Let's check: (Mv)_1 = 2, (Mv)_2 = 2, w_1 = 2, w_2 = 1, N_1 = 1000, N_2 = 2000. w_1 (Mv)_1/N_1 = 2*2/1000 = 4/1000; w_2 (Mv)_2/N_2 = 1*2/2000 = 1/1000... wait 2/2000 = 1/1000. Hmm: 4/1000 = 0.004 vs 2*2/2000? Let me recompute: w_2 (Mv)_2 / N_2 = 1*2/2000 = 1/1000 = 0.001. And group 1: 2*2/1000 = 0.004. So group 1 has 4× higher marginal effect per person. I mis-divided. So group 1 is preferred. Good, consistent with corner solution: vaccinate all of group 1 first (1000 people), and check whether � ≤ 1 already achieved: yes exactly at � = 1. Nice.
+
+So part 3 explanation: group 1 has higher reproductive value per capita... Let's articulate: per vaccinated person, reducing infections in group 1 removes more transmission because (a) young have higher reproductive value (left eigenvector 2 vs 1), (b) the number of people in the group... hmm. Let's produce the general reasoning: The marginal reduction in R_eff per vaccinated person in group i is proportional to (w_i (M v)_i)/N_i * N_i? Hmm. Let me think of it more cleanly.
+
+Actually the cleaner statement: R_eff perturbation. Let I be the vector of infections. In exponential growth, new infections in group i per unit time � ... The number of secondary infections generated in group i by all current infections is captured by M v. Vaccinating a fraction reduces s_i. The total force... Let's articulate: The "reproductive value" of group i is w_i; the number of people in group i is N_i; a vaccinated person in group i reduces the susceptibility of that group by 1/N_i in terms of fraction. So the marginal effect on R_eff per person vaccinated in group i is w_i (Mv)_i / N_i... wait: Δs_i = -1/N_i for one person. So effect on � = -g_i/N_i per person where g_i = w_i (Mv)_i/(w^T v). Hmm, so per-person effect � w_i (Mv)_i / N_i = group1: 2*2/1000; group2: 1*2/2000. Ratio 4:1. So young: 4 times more effective per person. Because per capita, the young's infection output (Mv)_i... hmm, but (Mv)_i is per "infection in group i", not per person. Since the right eigenvector says infections split 1:1 between groups, so per capita group 1 has twice the per-capita infection prevalence... Anyway.
+
+Better intuition: total number of infections generated by group i's infections � ... Since the ratio of infections is I1:I2 = 1:1 (from right eigenvector), and N1 = 1000, N2 = 2000, the per-capita infection rate in group 1 is twice that of group 2. Combined with the higher reproductive value (2:1), each young person "matters" 2×2 = 4× per capita more. That matches the 4:1 ratio.
+
+Hmm wait: (Mv)_i is the total secondary cases generated by group i infections weighted... Let's redo: total infections generated (all groups) by infections in group i is Σ_j M_{ji} v_j? No. Let's define: v is right eigenvector of M with eigenvalue R0; the stable infection distribution. The total number of infections (in the growing population) that are attributable... The quantity (Mv)_i = total number of infections in group i caused by one... hmm, (M v)_i = Σ_j M_{ij} v_j = expected number of group-i infections caused by the whole set of infections with sizes v_j. So it's "the total onward transmission targeting group i" — i.e., how many group-i infections the epidemic as a whole produces via group-i's role as recipient. Hmm.
+
+Alternatively: For the purpose of the marginal analysis, we can note that the reduction in � from making s_i smaller. Let's just present both the exact solution and the marginal reasoning.
+
+Actually let me reconsider: maybe a cleaner interpretation: (M^T w)_i = Σ_j M_{ji} w_j = R0 w_i is the "reproductive value"-related quantity. Hmm, w is left eigenvector. The marginal effect formula: dρ = Σ_i w_i (dA)_{ij} v_j ... = Σ_i w_i (ds_i) (Mv)_i / (w^Tv).
+
+Since (Mv)_i = R0-independent... Let's compute (Mv)_i for v=(1,1): (2,2). Note (Mv)_i = Σ_j M_{ij} v_j. With v=(1,1): column sums of M times 1: column 1 sum = 1.5+1 = 2.5? No: M = [[1.5,0.5],[1,1]]. M(1,1)^T = (1.5+0.5, 1+1) = (2,2). Yes row sums: row1 = 2, row2 = 2. Right, v=(1,1) is such that row sums happen to be equal (both 2). OK.
+
+So (Mv)_1 = (Mv)_2 = 2: each "unit" of infection in either group contributes equally to the total... this reflects that the total new infections per generation is Σ_i (Mv)_i = 4 per 2 units... whatever.
+
+I'll present the marginal argument with numbers: per-person marginal benefit ratio 4:1 favoring group 1.
+
+Alternatively, a cleaner exact argument for part 3: Suppose we vaccinate all young first: cost 1000. After that, s = (0, s2), and the only remaining transmission is old-to-old with R = β D C22 = 0.5*2 = 1 ≤ 1. So R_eff = max(0, ...) = 1 exactly. Thus vaccination of the entire young group already achieves R_eff ≤ 1 (borderline). And we can show fewer than 1000 people is impossible: any solution requires ... Let's verify: cost < 1000 means 1000 s1 + 2000 s2 > 2000. Need to show constraint violated. From f analysis: yes, done rigorously above with f decreasing. Good — we have rigorous proof.
+
+Hmm, one more check: with s1 = 0, s2 slightly less than 1 also fine but cost higher. So minimum cost is 1000, achieved uniquely at (v1, v2) = (1, 0).
+
+Part 4: efficacy e = 0.8, so s_i = 1 - 0.8 v_i, v_i ∈ [0,1] → s_i ∈ [0.2, 1].
+
+Now minimize cost = 1000 v1 + 2000 v2 subject to �(diag(s)M) ≤ 1 with s1 = 1-0.8v1 ∈ [0.2,1], s2 = 1-0.8v2 ∈ [0.2,1].
+
+Constraint: 1.5 s1 + s2 - s1 s2 ≤ 1.
+
+Since f = 1000 s1 + 2000 s2 is maximized (i.e., cost minimized) with s as large as possible, and s_i min is 0.2. Note constraint g increasing in both s1, s2. Let's find the max of f subject to g ≤ 1 on the box [0.2,1]².
+
+Try s2 = 1 (v2 = 0): constraint: 1.5 s1 + 1 - s1 = 0.5 s1 + 1 ≤ 1 → s1 ≤ 0. So infeasible unless s1 ≤ 0, but s1 ≥ 0.2. So s2 = 1 infeasible. Need to reduce.
+
+So the optimum is on boundary g = 1 (as long as feasible region is nonempty; check s=(0.2,0.2): g = 0.3+0.2-0.04 = 0.46 ≤ 1 feasible; cost = 1000*1 + 2000*1 = 3000).
+
+Now maximize f = 1000 s1 + 2000 s2 s.t. 1.5 s1 + s2 - s1 s2 = 1, s ∈ [0.2,1]².
+
+Same as before: on boundary, s2 = (1 - 1.5 s1)/(1 - s1) for s1 < 1, and f decreasing in s1 on [0, 2/3]. So we want s1 as small as possible: s1 = 0.2 → v1 = 1. Then s2 = (1 - 0.3)/(0.8) = 0.7/0.8 = 0.875. So v2 = (1-0.875)/0.8 = 0.125/0.8 = 0.15625. Cost = 1000*1 + 2000*0.15625 = 1000 + 312.5 = 1312.5.
+
+Check: f = 1000*0.2 + 2000*0.875 = 200 + 1750 = 1950; cost = 3000 - 1950 = 1050? Wait that contradicts. Let me recompute: cost = 1000 v1 + 2000 v2. v1 = (1-s1)/0.8 = 0.8/0.8 = 1 → 1000 vaccinated in group 1. v2 = (1 - s2)/0.8 = (1-0.875)/0.8 = 0.15625 → 2000*0.15625 = 312.5. Total = 1312.5.
+
+But cost = 3000 - (1000 s1 + 2000 s2)?? Let's check: cost = Σ N_i v_i = Σ N_i (1-s_i)/0.8 = (1/0.8)(3000 - (1000 s1 + 2000 s2)) = 1.25 (3000 - f). With f = 1950: 1.25*(1050) = 1312.5. ✓. I forgot the 1/e factor. Good.
+
+But we must check whether the constraint region boundary with s1 = 0.2 is indeed optimal, and also whether the constraint is feasible at s1=0.2 with s2 as computed and s2 ≤ 1: s2 = 0.875 ≤ 1 ✓.
+
+Also verify that we should push s1 to its minimum 0.2 (v1=1) — since f is decreasing in s1 along the boundary, and the boundary exists for s1 ∈ [0, 2/3] (with s2 ≥ 0). But s1 ≥ 0.2 required. On [0.2, 2/3], f decreasing → max at s1 = 0.2. ✓.
+
+Also need to check whether the constraint could be satisfied with s1 > ... no, f decreasing means max f at smallest s1.
+
+But careful: is the feasible set such that we could have s1 = 0.2 and s2 = 0.875 exactly on the boundary with � = 1. Yes.
+
+So optimal: v1 = 1 (all 1000 young vaccinated, full coverage), v2 = 0.15625 = 5/32 → 312.5 people... Hmm, 312.5 people is not an integer; fine, it's a continuous model. Let's express as fractions: v2 = 0.15625 = 5/32. Number vaccinated in group 2 = 2000 * 5/32 = 312.5. Total = 1312.5 people = 43.75% of 3000. 1312.5/3000 = 0.4375 = 7/16 = 43.75%.
+
+Let me double-check � with s = (0.2, 0.875): A = [[1.5*0.2, 0.5*0.2],[0.875, 0.875]] = [[0.3, 0.1],[0.875, 0.875]]. Trace = 0.3+0.875 = 1.175. Det = 0.3*0.875 - 0.1*0.875 = 0.875*0.2 = 0.175. Char: λ² - 1.175λ + 0.175 = 0. Discriminant = 1.380625 - 0.7 = 0.680625. sqrt ≈ 0.825. Indeed 0.825² = 0.680625. So λ = (1.175 ± 0.825)/2 → λ = 1.0 or 0.175. � = 1 ✓.
+
+Now: "达到相同 R_eff ≤ 1 目标时均匀接种策略所需的总接种人数" — uniform vaccination with e=0.8: s = 1 - 0.8v for both groups. Constraint: 1.5 s + s - s² ≤ 1 → 2.5 s - s² ≤ 1 → s² - 2.5 s + 1 ≥ 0 → roots: (2.5 ± sqrt(6.25-4))/2 = (2.5±1.5)/2 = 2, 0.5. So need s ≤ 0.5 (since s ≤ 1 < 2). s = 0.5 → 1-0.8v = 0.5 → v = 0.625. Total vaccinated = 0.625*3000 = 1875. Compare with 1312.5. Savings: 1875 - 1312.5 = 562.5 people, i.e., 30% reduction (562.5/1875 = 0.3). So targeted strategy saves 562.5 vaccines (30% fewer).
+
+Also, in part 4 with e=1 (perfect) uniform: v=0.5 → 1500; targeted: 1000. Savings 500 (33.3%).
+
+Let me also double check part 4's "same R_eff ≤ 1 target" — yes � ≤ 1.
+
+Now let's also present part 1's interpretation more fully.
+
+Part 1: M = βD C^T = [[1.5, 0.5],[1, 1]]. R0 = 2. Right eigenvector r � (1,1): in the early exponential growth phase, the ratio of infections (incidence/prevalence) I1 : I2 = 1 : 1 — equal numbers of infected young and old, i.e., the epidemic spreads equally between groups; per capita, the attack rate in group 1 is twice that in group 2 (since N1 = 1000 vs 2000). Left eigenvector w � (2,1): group 1's infections are twice as valuable in terms of future generations → the young group has higher reproductive value, so it should be prioritized.
+
+Also we might mention the "incidence" vs "prevalence" nuance: since D is same for both groups, the proportion of infections equals proportion of new infections. Fine.
+
+Also can note: R0 = 2 overall; group-specific: young produce 1.5+0.5 = 2 offspring (row sum), old produce 1 + 1 = 2. Hmm, both 2. But the composition matters.
+
+Let me double-check the interpretation of M orientation. The problem defines M_{ij} = "一名组 j 的感染者在整个传染期内平均导致的组 i 的新感染人数". A group-j infectious person makes C_{jk} contacts/day with group k. So contacts with group i per day = C_{ji}. So M_{ij} = β D C_{ji} = 0.5 C_{ji}. So M = 0.5 C^T = [[1.5, 0.5],[1,1]]. Yes.
+
+Note: Some may include a normalization: the number of contacts a group-j infectious person has with group-i people might need to be "per capita" mixing... but the problem explicitly gives C_{ij} as average contacts per day of a group i person with group j people, and the conservation N1C12 = N2C21 ensures consistency (total cross-group contacts symmetric). So M_{ij} = β D C_{ji}. Good.
+
+Actually hold on. There's a subtlety: should M include the factor of the susceptible pool? In a fully susceptible population, all contacts are with susceptibles, so M is as computed. Fine.
+
+Let me also double-check whether one might define the NGM differently: M_{ij} = β D C_{ij} (i.e., using row directly). Then M = [[1.5, 1],[0.5, 1]], which is the transpose; eigenvalues the same (R0 = 2), eigenvectors swapped. The problem statement's definition ("组 j 的感染者导致组 i 的新感染") clearly implies column j = source group j → M = βD C^T. And then part 3 uses diag(s) M which requires M_{ij} = infections in i caused by j, and s_i scaling the incoming infections to group i. ✓ Consistent.
+
+Now, some additional details worth computing:
+
+Part 1: Right eigenvector normalized: r = (1,1)/2 or (1,1). Left: w = (2,1)/3? Or w = (2,1). Provide both, maybe normalized so that w^T r = 1 or w normalized to sum 1.
+
+Interpretation of right eigenvector: the stable infection-age/stage distribution — as the epidemic grows geometrically at rate determined by R0, the ratio I1:I2 converges to (1,1) regardless of initial seeding. Number of infections: young 50%, old 50%.
+
+Left eigenvector: reproductive value; group 1 (young) has 2× the reproductive value of group 2. Higher priority for vaccination/control.
+
+Part 3 explanation of why it's cheaper: because we vaccinate the group where each vaccinated person prevents the most transmission. Per-person marginal effect ratio 4:1 (group1:group2) → put all vaccines into group 1 first. After vaccinating all 1000 young, the remaining transmission (old→old, R=1) is exactly at threshold, so R_eff = 1 and no old need be vaccinated. Total 1000 = 1/3 of population vs 1500 (half) for uniform: 33% savings.
+
+But note: with perfect vaccine, "R_eff ≤ 1" borderline exactly 1. Might mention that in practice you'd want strict inequality, requiring slightly more.
+
+Also, one may note that with perfect vaccine, vaccinating all young gives R_eff = exactly 1 (borderline). Since we require ≤1, it's feasible.
+
+Let me also double check the claim "cost per person favors group 1 by factor 4" more carefully with a rigorous first-order statement: For small perturbation, dρ = Σ_i w_i (Mv)_i Δs_i/(w^Tv). With Δs_i = -(number vaccinated in i)/N_i. So per person in group i: benefit_i = w_i (Mv)_i / N_i / (w^T v). w=(2,1), v=(1,1), w^Tv = 3. (Mv) = (2,2). benefit_1 = 2*2/1000/3 = 4/3000; benefit_2 = 1*2/2000/3 = 1/1000/3 = 1/3000. Ratio 4:1. ✓
+
+Why 4:1? Because (Mv)_1 = (Mv)_2 = 2 (equal, since row sums equal here) times w_1/w_2 = 2 (reproductive value) divided by N ratio 1/2 → 2*2 = 4. Good: two effects: (a) young infections have 2× reproductive value; (b) each young person counts as 1/2 the "per-capita" ... Actually more precisely: since I1:I2 = 1:1 but N1:N2 = 1:2, per-capita infections in young are twice as high, so a randomly chosen young person is in a more infected group; plus higher reproductive value → 4×.
+
+Hmm, actually the cleanest: benefit_i = w_i (Mv)_i/N_i. Note (Mv)_i is the total number of group-i infections generated per "unit" epidemic; dividing by N_i gives per-capita... Then w_i is the reproductive value. Anyway, present numerically.
+
+Now also for part 4 we might double-check: is the corner solution v1=1 with v2=5/32 truly optimal, and check the boundary s2 ≤ 1 constraint? We found the optimum with s1 = 0.2 (its minimum). Yes.
+
+But hold on — in part 4, we should also consider whether it might be better to not fully vaccinate group 1 and instead... we showed f decreasing in s1 along the constraint boundary, so smaller s1 better, i.e., v1 = 1. And f decreasing means for s1 fixed at minimum, we want max s2 subject to constraint = boundary value 0.875. Also need to check: for s1 = 0.2, could s2 be larger than 0.875 while still feasible? Constraint: 1.5(0.2) + s2 - 0.2 s2 = 0.3 + 0.8 s2 ≤ 1 → s2 ≤ 0.875. ✓
+
+Also verify that at (v1=1, v2=5/32), � = 1 exactly. ✓
+
+Now, part 4 also asks to "比较两者" — compare 1312.5 vs 1875, saving 562.5 (30%).
+
+Also might note in part 4 that even with imperfect vaccine, the optimal is still "all young first" and the marginal ratio: per-person benefit with e: the s_i can only go down to 0.2, so group 1 gets fully vaccinated (its per-person benefit is highest), then the rest from group 2.
+
+Let me also double-check part 2's answer "R_eff = (1-v)R0". With uniform s = 1-v: A = (1-v)M, � = (1-v)ρ(M) = 2(1-v) ≤ 1 → v ≥ 1/2. ✓ Total = 1500 (1000 young + ... 500 young + 1000 old). Total 1500 = 50% of population.
+
+Also I might mention the herd immunity threshold in terms of "effective contact" etc. Not needed.
+
+Let me also compute the incidence proportions for part 1: I1 : I2 = 1:1 → 50% each; per-capita attack rates 1/1000 vs 1/2000 in ratio 2:1.
+
+One more consideration for part 1: "在指数增长早期，两组感染者的比例是多少?" Answer: I1:I2 = 1:1 (equal numbers). Note this is a property of the NGM's dominant right eigenvector; the ratio of new infections (incidence) equals that of prevalent infections since D equal.
+
+Now let me also verify the growth rate etc. Not needed.
+
+Let me write up the answer clearly with all derivations.
+
+Also perhaps mention: the second eigenvalue 0.5.
+
+Let me also present part 3's rigorous verification that no cheaper solution exists — via the parametrization argument. And present the alternative "greedy" reasoning.
+
+Additionally, for completeness in part 3: total population 3000; total vaccinated 1000 → 33.3%.
+
+Let me write out the general formula for the constraint: �(diag(s)M) ≤ 1 � 1.5 s1 + s2 - s1 s2 ≤ 1 (with 0 ≤ s_i ≤ 1). Derivation: char poly λ² - tr λ + det, with tr = 1.5s1 + s2, det = s1 s2; for a 2x2 nonneg matrix, � ≤ 1 � p(1) = 1 - tr + det ≥ 0 (given det ≥ 0 and tr ≥ 0). Justify: p(λ) = λ² - Tλ + D with T,D ≥ 0; largest root � = [T + sqrt(T²-4D)]/2 ≤ 1 � sqrt(T²-4D) ≤ 2 - T � (if T ≤ 2) T² - 4D ≤ 4 - 4T + T² � 4T - 4D ≤ 4 � T - D ≤ 1. If T > 2 then � ≥ T/2 > 1 so not feasible; and T - D ≤ 1 with D ≥ 0 implies T ≤ 1 + D ≤ 2. So condition is T - D ≤ 1 i.e. 1.5s1 + s2 - s1s2 ≤ 1. ✓
+
+Good, present that.
+
+Let me write the final answer with clear structure. I'll include:
+
+0. Setup: βD = 0.5, M = 0.5 C^T.
+
+1. M, R0 = 2, eigenvectors, interpretation.
+
+2. v = 0.5, 1500 people.
+
+3. v1 = 1, v2 = 0, 1000 people = 33.3%; explanation + proof of optimality.
+
+4. v1 = 1, v2 = 5/32 = 0.15625, total 1312.5 = 43.75%; uniform: v = 0.625, 1875 people = 62.5%; savings 562.5 = 30%.
+
+I should note the caveat that 1312.5 is a fractional "person" due to continuous model (round to 1313 if integers needed).
+
+Also maybe mention: for part 4, could also express: group-2 vaccination fraction 5/32.
+
+Double-check 2000*5/32 = 10000/32 = 312.5 ✓.
+
+I'll also note the caveat about the borderline equality � = 1 exactly.
+
+Write-up.

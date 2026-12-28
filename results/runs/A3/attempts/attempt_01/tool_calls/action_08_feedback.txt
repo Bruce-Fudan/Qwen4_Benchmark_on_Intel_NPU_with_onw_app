@@ -1,0 +1,12 @@
+exit_code: 1
+elapsed_seconds: 0.114
+stdout:
+$ add x -> rc=0 out='added 1' err=''
+$ add y -> rc=0 out='added 2' err=''
+$ remove 1 -> rc=0 out='removed 1' err=''
+$ undo -> rc=0 out='undone' err=''
+
+stderr:
+Traceback (most recent call last):
+  File "<stdin>", line 24, in <module>
+NameError: name 'json' is not defined. Did you forget to import 'json'?

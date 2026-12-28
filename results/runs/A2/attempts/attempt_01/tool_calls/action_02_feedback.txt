@@ -1,0 +1,11 @@
+exit_code: 0
+elapsed_seconds: 0.029
+stdout:
+files processed (sorted): ['legacy.csv', 'shard_0.jsonl', 'shard_1.jsonl', 'shard_2.jsonl']
+total_valid_records: 26
+malformed_json_lines: 4
+invalid_records: 14
+unique_events: 22
+top_service: api
+
+stderr:

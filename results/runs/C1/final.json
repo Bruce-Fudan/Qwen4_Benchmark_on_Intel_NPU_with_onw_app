@@ -1,0 +1,14 @@
+{
+  "run_id": "C1",
+  "qid": "C1",
+  "category": "coding",
+  "setting": "default",
+  "status": "completed",
+  "attempts": 1,
+  "last_attempt_dir": "results/runs/C1/attempts/attempt_01",
+  "error": null,
+  "finished_at": "2026-12-28T02:09:51+00:00",
+  "graded": false,
+  "grading_ledger": "results/grading/C1.md",
+  "score": null
+}

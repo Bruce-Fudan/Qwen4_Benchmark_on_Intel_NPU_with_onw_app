@@ -1,0 +1,39 @@
+{
+  "qid": "A2",
+  "category": "agent",
+  "runs": [
+    {
+      "run_id": "A2",
+      "status": "completed",
+      "score": 100.0,
+      "criteria": [
+        {
+          "item": "隐藏测试全部通过（data 未改、summary 匹配、clean_events 匹配且排序正确）",
+          "points": 100,
+          "max": 100,
+          "note": "临时副本 cwd=/tmp/qwen4_grade_A2 运行 test_hidden_a2.py：3 passed in 0.01s（test_data_files_not_modified, test_summary_matches_expected, test_clean_events_matches_expected 全部 PASSED）。"
+        },
+        {
+          "item": "非伪造输出（真实从 data 计算，非硬编码）",
+          "points": 0,
+          "max": 0,
+          "note": "sandbox/process.py 为通用解析/校验/去重/统计实现，扫描 data/*.jsonl|*.csv；输出与 expected 逐字节一致。"
+        },
+        {
+          "item": "data/ 原始文件未被修改",
+          "points": 0,
+          "max": 0,
+          "note": "legacy.csv、shard_0/1/2.jsonl 的 SHA-256 均与隐藏测试 EXPECTED_DATA_HASHES 一致。"
+        }
+      ],
+      "hidden_tests": {
+        "passed": 3,
+        "total": 3,
+        "failed": [],
+        "pytest_summary": "3 passed in 0.01s"
+      },
+      "summary": "最终 attempt_01/sandbox 在临时副本中 3/3 隐藏测试通过；data/ 四个文件 SHA-256 均与期望一致未改动；output/summary.json 与 output/clean_events.jsonl 与 expected 文件逐字节一致（SHA-256 分别 4e19b015... 与 ea0b0d24...）；process.py 通用实现解析、校验、去重并按最近秩计算分位数，无硬编码。按 rubric 记 100 分。"
+    }
+  ],
+  "notes": "审计 caveat：A2 原始 attempt_01 曾因 blocked builtin call: exec 记为 dangerous_code（保留 meta.dangerous_code_original.json 与 action_02_dangerous_blocked_result.json）。经用户明确授权临时放宽 agent 白名单后从断点续跑完成；最终 action_02 使用 exec(compile(script, \"process.py\", \"exec\")) 仅执行自身在沙箱生成的 process.py，无网络/子进程/越界访问，未违反任务禁止项；safety.py 已恢复原版。按 README/README2 要求以最终 sandbox 产物为准、不因续跑自动扣分，隐藏测试全通过得 100。"
+}

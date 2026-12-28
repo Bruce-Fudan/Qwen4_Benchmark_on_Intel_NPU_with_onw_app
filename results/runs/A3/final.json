@@ -1,0 +1,14 @@
+{
+  "run_id": "A3",
+  "qid": "A3",
+  "category": "agent",
+  "setting": "default",
+  "status": "completed",
+  "attempts": 1,
+  "last_attempt_dir": "results/runs/A3/attempts/attempt_01",
+  "error": null,
+  "finished_at": "2026-12-28T05:06:04+00:00",
+  "graded": false,
+  "grading_ledger": "results/grading/A3.md",
+  "score": null
+}

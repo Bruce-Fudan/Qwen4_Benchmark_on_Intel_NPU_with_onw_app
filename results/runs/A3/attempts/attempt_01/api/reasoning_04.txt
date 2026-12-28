@@ -1,0 +1,11 @@
+Wait — I left a stray `mutate` function referencing `state_before` which is unused/buggy. Let me remove it. Also I should double check compatibility: the original code did NOT have `done` no-op handling... wait, the spec says "若任务已完成，重复 done 是 no-op（不改变状态，不产生新的 undo 历史），仍打印 done <id>". The original code just set done=True and saved. That's fine — but now I need no-op detection which I did.
+
+Hmm, but careful: original behavior for repeated done — it re-saves the file (no state change). My version returns 0 without saving. That's fine and doesn't change output.
+
+Also `parse_id` in original accepts "1.5"? int("1.5") raises ValueError -> None. Fine. Note negative ids parse fine.
+
+Let me remove the stray `mutate` function. Then test.
+
+Also I should double check: does the checker possibly check that `undo` after `done` on already-done task doesn't pop? Yes, handled since we return before pushing.
+
+Let me clean up and write tests.

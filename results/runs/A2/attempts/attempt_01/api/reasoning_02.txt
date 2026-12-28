@@ -1,0 +1,161 @@
+Let me look at the data carefully and write the script.
+
+Notes:
+- CSV row [5] `e012,...,error` — 5 fields vs header 6 → invalid_records (field count mismatch).
+- CSV row [9] has 7 fields → field count mismatch → invalid_records.
+- CSV row [3] `not-a-time` → invalid timestamp → invalid_records.
+- CSV row [4] latency -5 → invalid.
+- CSV row [6] revision "2.0" → invalid.
+- CSV row [8] empty event_id → invalid.
+
+JSONL: shard_0 line 3 'not json at all' → malformed; line 4 '[1,2,3]' → malformed (not dict); line 7 '' → skipped; line 9 "fast" → invalid; line 10 empty event_id → invalid; line 11 latency true → invalid (bool); line 12 status "weird" → invalid. shard_1 line 5 '{bad json}' → malformed; line 4 Feb 30 → invalid. shard_2 line 9 '{"event_id":' → malformed.
+
+Timestamp validation: must be timezone-aware ISO 8601 string. Note Python 3.11+ `datetime.fromisoformat` handles 'Z'. But safer to implement with regex + manual parsing. Input doesn't contain fractional seconds. Need to reject naive (no tz) and invalid dates. Also need to check that "Z" suffix or "+HH:MM" offsets are present. Also probably require strict ISO format? Let's be moderately strict: regex `^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$` — but the spec says input doesn't contain fractional seconds. Let me handle standard: `YYYY-MM-DDTHH:MM:SS` plus offset. Let me write a regex requiring the full form with seconds required? Being lenient on seconds optional is fine but risk. I'll require seconds actually — simpler and no data has missing seconds. Hmm, but if some hidden record lacks seconds... Data shown fully has seconds. I'll allow optional seconds for robustness but require tz.
+
+Also need to handle things like `"timestamp": null` or non-string timestamp → invalid (must be a string). Use `isinstance(ts, str)`.
+
+Also note: should the timestamp regex reject things like `+99:00`? fromisoformat handles. Let's use regex to detect tz presence then use datetime.fromisoformat with 'Z'→'+00:00' replacement, and catch ValueError. Also require that parsing yields a valid datetime (fromisoformat validates day ranges). Also `fromisoformat` in 3.11+ accepts many formats; restrict with regex first.
+
+Also careful: a string like "2026-03-01T08:00:00Z" with Z. Also should ensure we don't accept "2026-03-01" without time... regex requires time.
+
+Now latency: must be number or numeric string; bool invalid. NaN/inf invalid (not finite). >= 0. Normalize: if mathematically integer → int else float. Careful with floats like 120.5 → float; "60.0" → 60. Also need to check finite: math.isfinite. Also strings: strip? Spec says "数值或数值字符串（int/float 或字符串）". For strings, parse: try strip and float? Consider " 42.5 " in CSV → strip then float. Use: if isinstance bool → invalid; if int/float → value; if str → s.strip(), try float(s) (also reject strings like "inf"? float("inf") is not finite → invalid; float("nan") not finite → invalid). Also strings like "1_0" would parse as 10 in Python float("1_0")? Actually float("1_0") = 10.0 in Python 3.6+? Underscores allowed in numeric literals and float() accepts them: float("1_000") works = 1000. Minor edge, no such data.
+
+Also for bool check: `isinstance(v, bool)`. Note JSON `true` → Python True.
+
+Also large ints: fine.
+
+Revision: optional, default 0. If provided must be non-negative int or all-digit non-negative integer string. bool invalid, negative invalid, "2.0" invalid, floats invalid. What about float 2.0 → invalid (floats一律无效). So `isinstance(v, float)` → invalid even if integral. Int (non-bool) → >= 0 valid. String → must match `^\d+$` → int. What if revision key present but None? Not specified; treat as invalid (not omitted). Data has none. Actually "可省略，缺省为 0" — key absent → 0. If present with null → invalid. Fine.
+
+Also: must the fields event_id/timestamp/service/latency_ms/status all be present? If missing → invalid (can't validate). Yes.
+
+Dedup: max key of (timestamp_utc_string, revision, encounter_order). Note comparing tuples: timestamp string (fixed format so lexicographic == chronological), revision int, encounter_order int.
+
+encounter_order: global incrementing per valid record.
+
+Output: clean_events.jsonl sorted by event_id ascending; each line json.dumps(obj, sort_keys=True, ensure_ascii=False).
+
+Summary: total_valid_records (before dedup), malformed_json_lines, invalid_records, unique_events, services dict, top_service.
+
+Percentile: nearest-rank k = ceil(p*n/100), 1-indexed, clamp 1..n.
+
+Let me write the script now, then run and inspect the output for verification.
+
+Let me also count expected values manually for sanity after running.
+
+Write script as a file? The instructions say write and run Python code. I'll write process.py to cwd (not data/) and run it — but each reply is one python block executed. I can write the file and exec it in the same block, or just run inline. Simpler: write file then run inline via exec of the code. Actually simplest: single block that defines functions and runs, printing summary. But also nice to persist script. I'll write the script to `process.py` and then run it with runpy? Just define and execute in same block is fine; but let me write the file too for cleanliness. I'll do: create process.py with the code, then execute it via exec(open('process.py').read()). That satisfies "编写并运行".
+
+Let me write it.
+
+Rounding: round(x, 4). error_rate = error_count/count. mean latency = sum/count rounded. Note: mean should use all events' latency; sum could be int or float; if int sum, division gives float, round fine.
+
+p50/p95: keep original numeric value (int or float). Sorted values may mix int and float — sorting works fine.
+
+For JSON output of int vs float: json.dumps of int → 120, float 120.5 → 120.5. Good. Note a float like 120.0 would output "120.0" — but we normalize integral floats to int, so fine.
+
+Let me now compose the code.
+
+Timestamp handling details:
+```python
+TS_RE = re.compile(r'^(\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|z|[+-]\d{2}:\d{2})$')
+```
+Then convert. But requirement "带时区的 ISO 8601 时间字符串" — accepting space separator is lenient; fine.
+
+Careful: offsets like "+02:00" valid. Also "+0200" without colon — not matched → invalid. Probably fine.
+
+Parse: build iso = f"{y}-{m}-{d}T{H}:{M}:{S or 00}" with tz replaced: if Z/z → +00:00. Then datetime.fromisoformat. Check that fromisoformat validates the date (Feb 30 → ValueError). Yes.
+
+Also require tz: fromisoformat with +00:00 gives tz-aware. Then convert to UTC: .astimezone(timezone.utc).
+
+Format: f"{dt.year:04d}-...Z" via strftime('%Y-%m-%dT%H:%M:%SZ') after converting (must ensure year in range; strftime fine).
+
+Note: fromisoformat in newer Python accepts fractional and other stuff; our regex restricts.
+
+One more consideration: microseconds—input has none; regex allows fractional but we ignore it? Better: if fractional present, we'd drop it. Not present in data. I'll allow but format truncates to seconds — fine per spec "整秒；输入不含小数秒".
+
+Also check that a parsed aware datetime's offset is valid — regex ensures.
+
+Now write.
+
+Also CSV: use csv.reader on file opened with newline=''. Header stripped. Data rows: len(row) != len(header) → invalid_records. Else dict(zip(header, row)). Note: CSV values are strings; e.g., latency "120" string; revision "1" string; status " OK " → strip+lower → ok.
+
+Edge: empty lines in CSV? Not specified; if a line is empty, csv.reader yields [] → field count mismatch → invalid. Data has no trailing blank lines (10 lines, last is data). Fine — but careful: if file ends with newline, read().splitlines() gave 10 lines, so csv.reader over the file object gives 10 rows too. Good.
+
+Let me write the script now.
+
+Also for CSV, need to handle possible quoting; csv.reader handles.
+
+Now compute expected counts to verify:
+
+CSV (legacy.csv), header 6 cols:
+1. e005 row: 6 fields → valid. ts 09:00+02:00 → 07:00Z. service " Search " → search, latency 120 int, status ok, rev 1.
+2. e002: valid. ts 08:05Z, api, 150.5, ok, rev2.
+3. e010: not-a-time → invalid (1).
+4. e011: -5 → invalid (2).
+5. e012: 5 fields vs 6 → invalid (3) [count mismatch].
+6. e013: rev "2.0" → invalid (4).
+7. e014: valid: 2026-03-01T12:00:00Z, auth, 42.5, error, 0.
+8. row with empty event_id → invalid (5).
+9. e015: 7 fields → invalid (6).
+
+So CSV: 3 valid, 6 invalid.
+
+shard_0.jsonl (15 lines): line7 '' skipped. Lines: 
+0: e001 valid
+1: e002 valid
+2: e003 valid
+3: not json → malformed
+4: [1,2,3] → malformed
+5: e004 valid (no revision → 0)
+6: e005 valid
+7: skipped
+8: e006 valid rev "1"
+9: e007 "fast" → invalid
+10: empty event_id → invalid
+11: e008 latency true → invalid
+12: e009 status weird → invalid
+13: e016 valid
+14: e017 valid
+→ valid: e001,e002,e003,e004,e005,e006,e016,e017 = 8 valid; invalid 4; malformed 2.
+
+shard_1.jsonl (11 lines):
+0: e003 dup valid
+1: e018 valid
+2: e019 valid
+3: e020 valid
+4: e021 Feb 30 → invalid
+5: bad json → malformed
+6: e022 valid
+7: e022 dup valid
+8: e023 rev -1 → invalid
+9: e024 valid
+10: e025 valid
+→ valid: lines 0,1,2,3,6,7,9,10 = 8; invalid 2; malformed 1.
+
+shard_2.jsonl (10 lines):
+0: e026 valid
+1: e027 valid
+2: e028 valid
+3: e029 valid
+4: e030 valid
+5: e031 null latency → invalid
+6: e032 service "  " → invalid
+7: e033 valid
+8: e034 valid
+9: '{"event_id":' → malformed
+→ valid 7; invalid 2; malformed 1.
+
+Total valid = 3 + 8 + 8 + 7 = 26. malformed = 4. invalid = 6 + 4 + 2 + 2 = 14.
+
+Dedup: duplicates by event_id: e002 (csv: 08:05Z rev2, shard0: 08:00Z rev1) → keep csv one (later ts). e003 (shard0: 08:10Z rev2, shard1: 08:10Z rev1) → same ts, revision 2 > 1 → shard0 one. e005 (csv 07:00Z rev1, shard0 07:00Z rev1) → same ts, same rev → later encounter = csv (legacy.csv processed first, so csv encounter_order smaller!) Wait: legacy.csv first, so csv e005 encounter_order < shard0's. Key max → shard0's (later encounter). Both valid: csv latency 120 search ok rev1 ts 07:00Z; shard0 e005: 2026-03-01T07:00:00Z search 110 ok rev1. Same ts and rev → later encounter wins → shard0 one (latency 110).
+
+Hmm interesting. So unique events = ?
+
+Valid records list (unique event_ids among valid): from CSV: e005(dup), e002(dup), e014. shard0: e001,e002,e003,e004,e005,e006,e016,e017. shard1: e003(dup),e018,e019,e020,e022,x2 (dup),e024,e025. shard2: e026..e030,e033,e034.
+
+Unique event_ids: e001,e002,e003,e004,e005,e006,e014,e016,e017,e018,e019,e020,e022,e024,e025,e026,e027,e028,e029,e030,e033,e034 = let's count: e001(1),e002(2),e003(3),e004(4),e005(5),e006(6),e014(7),e016(8),e017(9),e018(10),e019(11),e020(12),e022(13),e024(14),e025(15),e026(16),e027(17),e028(18),e029(19),e030(20),e033(21),e034(22). So 22 unique events. 26 valid records - 4 duplicate extras = 22. ✓
+
+Now let's write and run.
+
+For services stats, I'll compute in the script and print for verification.
+
+Let me write the code.

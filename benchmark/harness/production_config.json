@@ -1,0 +1,17 @@
+{
+  "connect_timeout": 30,
+  "socket_read_timeout": 1800,
+  "total_response_timeout": 7200,
+  "max_output_chars": 200000,
+  "max_context_chars": 240000,
+  "feedback_limit": 16000,
+  "code_timeout": 60,
+  "max_attempts": 3,
+  "max_math_tool_turns": 20,
+  "max_coding_submissions": 16,
+  "max_agent_actions": 30,
+  "max_no_code_reminders": 2,
+  "health_interval": 20,
+  "cooldown_after_abort": 45,
+  "repeat_chunk_limit": 200
+}

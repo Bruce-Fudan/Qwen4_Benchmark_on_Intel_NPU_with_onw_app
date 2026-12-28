@@ -1,0 +1,10 @@
+{"event_id":"e026","timestamp":"2026-03-01T10:00:00Z","service":"search","latency_ms":75,"status":"ok","revision":0}
+{"event_id":"e027","timestamp":"2026-03-01T10:05:00Z","service":"api","latency_ms":140,"status":"error","revision":2}
+{"event_id":"e028","timestamp":"2026-03-01T10:10:00Z","service":"auth","latency_ms":45,"status":"ok","revision":1}
+{"event_id":"e029","timestamp":"2026-03-01T10:15:00Z","service":"billing","latency_ms":65,"status":"error","revision":1}
+{"event_id":"e030","timestamp":"2026-03-01T10:20:00Z","service":"search","latency_ms":115,"status":"ok","revision":1}
+{"event_id":"e031","timestamp":"2026-03-01T10:25:00Z","service":"api","latency_ms":null,"status":"ok","revision":0}
+{"event_id":"e032","timestamp":"2026-03-01T10:30:00Z","service":"  ","latency_ms":10,"status":"ok"}
+{"event_id":"e033","timestamp":"2026-03-01T10:35:00Z","service":"auth","latency_ms":"12.5","status":"ERROR","revision":1}
+{"event_id":"e034","timestamp":"2026-03-01T10:40:00Z","service":"api","latency_ms":20,"status":"ok","revision":1}
+{"event_id":

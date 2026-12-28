@@ -1,0 +1,14 @@
+{
+  "run_id": "S2",
+  "qid": "S2",
+  "category": "science",
+  "setting": "default",
+  "status": "completed",
+  "attempts": 1,
+  "last_attempt_dir": "results/runs/S2/attempts/attempt_01",
+  "error": null,
+  "finished_at": "2026-12-28T01:33:17+00:00",
+  "graded": false,
+  "grading_ledger": "results/grading/S2.md",
+  "score": null
+}

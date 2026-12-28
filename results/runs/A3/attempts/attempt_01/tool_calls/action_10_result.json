@@ -1,0 +1,7 @@
+{
+  "exit_code": 0,
+  "stdout": "$ add one -> rc=0 out='added 1' err=''\n$ add two -> rc=0 out='added 2' err=''\n$ done 1 -> rc=0 out='done 1' err=''\n$ remove 2 -> rc=0 out='removed 2' err=''\nbefore undo tasks: [(1, True)] next_id 3\n$ undo -> rc=0 out='undone' err=''\n$ undo -> rc=0 out='undone' err=''\nafter 2 undos: [(1, False), (2, False)] next_id 3 undo 2 redo 2\n$ list -> rc=0 out='1 [ ] one\\n2 [ ] two' err=''\n$ redo -> rc=0 out='redone' err=''\n$ redo -> rc=0 out='redone' err=''\n$ redo -> rc=2 out='' err='error: nothing to redo'\nafter 3 redos: [(1, True)] next_id 3 undo 4 redo 0\n$ list -> rc=0 out='1 [x] one' err=''\nfiles: ['tasks.json']\njson valid: True\n",
+  "stderr": "",
+  "timed_out": false,
+  "elapsed_seconds": 0.044
+}

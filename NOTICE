@@ -1,0 +1,14 @@
+Qwen4-35B-A3B NF4 Local Quality Evaluation
+Copyright (c) 2026 Bruce-Fudan <bruce-fudan@outlook.com>
+SPDX-License-Identifier: LicenseRef-NCNH-1.0
+
+Maintainer: Bruce-Fudan (GitHub: https://github.com/Bruce-Fudan)
+Contact: bruce-fudan@outlook.com
+
+This repository is licensed under the No Claude, No Huawei Reciprocal License
+version 1.0 (NCNH-1.0). The full, unchanged license text is in LICENSE.
+
+See LICENSE and reports/report.zh.md / reports/report.en.md for details.
+Third-party materials (including onw model cards/README quotes, Qwen4 model
+cards/docs, and third-party Python packages) remain subject to their own
+licenses and are cited for attribution/evaluation purposes only.

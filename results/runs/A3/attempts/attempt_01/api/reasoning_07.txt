@@ -1,0 +1,3 @@
+Now test: after undoing the add of task 1 (next_id=1), a new add should reuse id 1. Also test cross-process persistence (already via reload, but STATE_FILE is relative to cwd — fine). Test redo stack cleared on new change. Test errors. Test no tmp file left.
+
+Let me continue testing.

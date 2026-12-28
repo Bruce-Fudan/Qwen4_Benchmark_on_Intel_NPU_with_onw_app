@@ -1,0 +1,14 @@
+{
+  "run_id": "MP3_tool",
+  "qid": "MP3",
+  "category": "math_physics",
+  "setting": "tool",
+  "status": "completed",
+  "attempts": 1,
+  "last_attempt_dir": "results/runs/MP3_tool/attempts/attempt_01",
+  "error": null,
+  "finished_at": "2026-12-27T21:17:49+00:00",
+  "graded": false,
+  "grading_ledger": "results/grading/MP3.md",
+  "score": null
+}

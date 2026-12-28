@@ -1,0 +1,7 @@
+{
+  "exit_code": 0,
+  "stdout": "files processed (sorted): ['legacy.csv', 'shard_0.jsonl', 'shard_1.jsonl', 'shard_2.jsonl']\ntotal_valid_records: 26\nmalformed_json_lines: 4\ninvalid_records: 14\nunique_events: 22\ntop_service: api\n",
+  "stderr": "",
+  "timed_out": false,
+  "elapsed_seconds": 0.029
+}

@@ -1,0 +1,14 @@
+{
+  "run_id": "MP2_tool",
+  "qid": "MP2",
+  "category": "math_physics",
+  "setting": "tool",
+  "status": "completed",
+  "attempts": 1,
+  "last_attempt_dir": "results/runs/MP2_tool/attempts/attempt_01",
+  "error": null,
+  "finished_at": "2026-12-27T20:39:07+00:00",
+  "graded": false,
+  "grading_ledger": "results/grading/MP2.md",
+  "score": null
+}

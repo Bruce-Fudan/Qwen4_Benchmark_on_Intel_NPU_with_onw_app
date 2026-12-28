@@ -1,0 +1,382 @@
+We have numerical results. Need to give final answer: exact closed form for I=F(1), numerical value to at least 30 significant digits, F(2) numerical to at least 30 digits, and asymptotic expansion coefficients.
+
+We need to double-check the closed form derivation, and present it nicely. Also verify the partial fraction coefficients and the formula.
+
+Let me verify the partial fraction decomposition. We have
+\[
+\frac{x^2}{(x^2+2x+5)^2}
+\]
+with roots r = -1+2i, s = -1-2i, so x^2+2x+5 = (x-r)(x-s).
+
+Standard: for a rational function f(x) = P(x)/((x-r)^2 (x-s)^2), partial fractions:
+f = A/(x-r) + B/(x-r)^2 + �/(x-s) + B�/(x-s)^2.
+
+B = residue-related: B = P(r)/(r-s)^2 evaluated: B = lim_{x→r} (x-r)^2 f(x) = P(r)/(r-s)^2. r-s = 4i, (r-s)^2 = -16. P(r) = r^2 = (-1+2i)^2 = 1 -4i +4i^2 = 1-4i-4 = -3-4i. So B = (-3-4i)/(-16) = (3+4i)/16. ✓ matches earlier B = (3+4i)/16.
+
+A = derivative: A = d/dx [ (x-r)^2 f(x) ] at x=r = d/dx [ P(x)/(x-s)^2 ] at r = [P'(r)(r-s)^2 - P(r)*2(r-s)]/(r-s)^4 = P'(r)/(r-s)^2 - 2P(r)/(r-s)^3.
+
+P(x)=x^2, P'(r)=2r = -2+4i. (r-s)^2 = -16, (r-s)^3 = (4i)^3 = -64i. So P'(r)/(r-s)^2 = (-2+4i)/(-16) = (2-4i)/16 = (1-2i)/8. 2P(r)/(r-s)^3 = 2(-3-4i)/(-64i) = (-6-8i)/(-64i) = (6+8i)/(64i) = multiply numerator and denominator: (6+8i)/(64i) = (6+8i)*(-i)/(64) = (-6i -8i^2)/64 = (8-6i)/64 = (4-3i)/32. So A = (1-2i)/8 - (4-3i)/32 = (4(1-2i))/32 - (4-3i)/32 = (4-8i-4+3i)/32 = (-5i)/32. ✓ A = -5i/32.
+
+Now the integrals: �_0^� e^{-ax}/(x-r) dx. With substitution t = a(x-r)? Standard: �_0^� e^{-ax}/(x-r) dx. Let u = x - r, then = �_{-r}^� e^{-a(u+r)}/u du = e^{-ar} �_{-r}^� e^{-au}/u du. Sub t = au: = e^{-ar}�_{-ar}^� e^{-t}/t dt = e^{-ar} E_1(-ar). ✓ (for appropriate branch; -ar has positive real part since a>0, r = -1+2i => -ar = a - 2ai, Re>0 ✓).
+
+�_0^� e^{-ax}/(x-r)^2 dx = integrate: �_0^� e^{-ax} d(-1/(x-r))... Let's compute: d/dx [e^{-ax}] etc. Use formula �_0^� e^{-ax}/(x-r)^2 dx. Integrate by parts: � e^{-ax} (x-r)^{-2} dx = [-e^{-ax}/(x-r)]_0^� - � a e^{-ax}/(x-r) dx... let's do carefully: let u = e^{-ax}, dv = (x-r)^{-2}dx, v = -1/(x-r). Then �_0^� = [-e^{-ax}/(x-r)]_0^� - �_0^� (a e^{-ax})/(x-r) dx. At �: 0. At 0: -e^0/(-r) = 1/r. So boundary term = 0 - 1/r = -1/r. Wait: [-e^{-ax}/(x-r)]_0^� = limit at � minus value at 0 = 0 - (-1/(0-r)) = 0 - (1/r)?? Let's compute: at x=0, -e^{0}/(0-r) = -1/(-r) = 1/r. So [..]_0^� = 0 - 1/r = -1/r. Hmm wait the antiderivative evaluation: F(�) - F(0) = 0 - (1/r) = -1/r. Then minus � u' v: careful integration by parts: � u dv = uv - � v du, du = -a e^{-ax} dx. So �_0^� e^{-ax}(x-r)^{-2} dx = [-e^{-ax}/(x-r)]_0^� - �_0^� (-1/(x-r))(-a e^{-ax}) dx = -1/r - a �_0^� e^{-ax}/(x-r) dx = -1/r - a e^{-ar}E_1(-ar). ✓ matches.
+
+So F(a) = A' etc. Let me just trust the code check: closed form matched direct integration to 1e-83, so the formula F(a) = -1/8 - (1/16) Re([6a + (5+8a)i] H_a) is correct.
+
+But wait — we need to double check the claim about H_a in terms of E_1: H_a = e^{az} E_1(az) with z = 1-2i, i.e., -ar = -(-1+2i) = 1-2i = z times a. Yes az = a(1-2i), and -ar = a(1-2i). ✓.
+
+Also the integral representation H_a = �_0^� e^{-v}/(az+v) dv: check: E_1(az) = �_{az}^� e^{-t}/t dt, substitute t = az + v: = e^{-az}�_0^� e^{-v}/(az+v) dv. So e^{az}E_1(az) = �_0^� e^{-v}/(az+v)dv ✓. With az = a(1-2i): az + v = (a+v) - 2ai ✓. Real part: (a+v)/((a+v)^2+4a^2), imaginary part numerator: -2a... careful: 1/((a+v) - 2ai) = ((a+v) + 2ai)/((a+v)^2+4a^2). So H = � e^{-v}[(a+v) + 2ai]/D dv. So H_i = � 2a e^{-v}/D dv ✓ positive. And the closed form uses Re(K H_a) where K = 6a + (5+8a)i; Re(K H) = 6a H_r - (5+8a) H_i ✓ as coded.
+
+Now I should also double check whether the partial-fraction combination yields exactly that K. Let's derive: F(a) = A I1 + B I2 + conj terms = 2 Re(A I1 + B I2) where I1 = e^{-ar}E_1(-ar), I2 = -1/r - a I1. So A I1 + B I2 = (A - aB) I1 - B/r. A - aB = -5i/32 - a(3+4i)/16 = -(5i)/32 - (3a+4ai)/16 = (-5i - 6a - 8ai)/32 = -(6a + (5+8a)i)/32 = -K/32 where K = 6a + (5+8a)i. So F(a) = 2 Re( -K/32 I1 - B/r ) = -1/16 Re(K I1) - 2 Re(B/r).
+
+Compute 2 Re(B/r): B/r = (3+4i)/(16(-1+2i)) = (3+4i)(-1-2i)/(16*5) = [(-3-6i-4i-8i^2)]/80 = (-3 -10i +8)/80 = (5-10i)/80 = (1-2i)/16. Re = 1/16. So 2Re(B/r) = 1/8. So F(a) = -1/16 Re(K I1) - 1/8 ✓ matches formula with I1 = H_a (since -ar = az). 
+
+Now numerics: F(1) = 0.0110753397086719450526342731084525957194103437199926659871933 (50 digits given? Let's count: "0.0110753397086719450526342731084525957194103437199926659871933". Digits after "0.0": 110753397086719450526342731084525957194103437199926659871933. Count: let's count groups: 1107533970 (10) 8671945052 (20) 6342731084 (30) 5259571941 (40) 0343719992 (50) 6659871933 (60). So 60 digits after decimal, leading zeros don't count for significant digits; significant digits start at first "1". So we have ~58 significant digits. We can present 35-40 digits.
+
+F(1) ≈ 0.011075339708671945052634273108452595719410343719992665987193... Let's count digits after decimal point: string "0110753397086719450526342731084525957194103437199926659871933" — length? Let's count: 
+"0110753397" (10)
+"0867194505" (20)
+"2634273108" (30)
+"4525957194" (40)
+"1034371999" (50)
+"2665987193" (60)
+"3" (61)
+So 61 digits after decimal: 0.0110753397086719450526342731084525957194103437199926659871933. Wait the printed string: "0.0110753397086719450526342731084525957194103437199926659871933". After "0." we have "0110753397086719450526342731084525957194103437199926659871933". Let me count this: 
+0 1 1 0 7 5 3 3 9 7 (10)
+0 8 6 7 1 9 4 5 0 5 (20)
+2 6 3 4 2 7 3 1 0 8 (30)
+4 5 2 5 9 5 7 1 9 4 (40)
+1 0 3 4 3 7 1 9 9 9 (50)
+2 6 6 5 9 8 7 1 9 3 (60)
+3 (61)
+So 61 digits, first significant digit is the second char ("1"). So significant digits: 59-ish. We can quote ~40 significant digits: 0.01107533970867194505263427310845259571941034371999...
+
+Actually let me be careful with rounding for presentation: I'll give 35+ significant digits.
+
+I ≈ 1.1075339708671945052634273108452595719410×10^{-2}.
+
+30 significant digits: 0.0110753397086719450526342731084525957194103437199926659871933 — I'd present maybe 40 digits: 0.01107533970867194505263427310845259571941 (that's 40 sig digits? count: 1107533970867194505263427310845259571941 -> let me count: "1107533970"10, "8671945052"20, "6342731084"30, "5259571941"40. So 40 sig digits: 0.011075339708671945052634273108452595719410). Hmm the 41st digit is 0 (next digit after "41" is "0" from "0343719992"). So 40 sig digits: 0.011075339708671945052634273108452595719410 (ending in 0 since next digit 0? Actually digits: ...571941 then 0. So rounding at 41st digit (0) doesn't change. Let me just present the full precision available (~59 digits) but note precision of quadrature. The difference between closed and direct was ~8e-83, well below, so all 60 digits after decimal are reliable to at least... well mpmath with dps=80 and quad with those breakpoints; the agreement to 1e-83 relative ~1e-81 suggests the value is accurate to nearly all printed digits. I'll quote, say, 50 significant digits but perhaps safer to quote 40. The user asked at least 30 significant digits. I'll give ~40.
+
+Let me produce final answer with:
+1. Closed form exact expression with derivation sketch.
+2. Numerical value of I.
+3. F(2) numeric.
+4. Asymptotic expansion coefficients, with derivation: g(x) = x^2/(x^2+2x+5)^2 = sum b_n x^n; b_0 = b_1 = 0; recurrence from (x^2+2x+5)^2 = 25 + 20x + 14x^2 + 4x^3 + x^4: b_n satisfy 25 b_n + 20 b_{n-1} + 14 b_{n-2} + 4 b_{n-3} + b_{n-4} = [n=2]. Then c_{n+1} = n! b_n.
+
+Compute: b_2 = 1/25. b_3: 25b_3 + 20b_2 = 0 → b_3 = -20/(25*25) = -4/125. b_4: 25b_4 + 20b_3 + 14b_2 = 0 → 25b_4 = 20*4/125 - 14/25 = 16/25 - 14/25 = 2/25 → b_4 = 2/625. b_5: 25b_5 + 20b_4 + 14b_3 + 4b_2 = 0 → 25b_5 = -20*2/625 + 14*4/125 - 4/25 = -8/125 + 56/125 - 20/125 = 28/125 → b_5 = 28/3125. c_3 = 2! b_2 = 2/25 ✓. c_4 = 6 b_3 = -24/125 ✓. c_5 = 24 b_4 = 48/625 ✓. c_6 = 120 b_5 = 3360/3125 = 672/625 ✓ (120*28 = 3360; 3360/3125 = 672/625 ✓).
+
+Also justify Watson's lemma: F(a) = �_0^� e^{-ax} g(x) dx ~ sum n! b_n / a^{n+1} since g analytic near 0 (poles at -1±2i, distance sqrt5 > 0) — the remainder is exponentially small? Actually for analytic g on |x| < sqrt(5), the Taylor series with remainder gives asymptotic expansion; standard Watson lemma applies since g is analytic in a neighborhood of 0 and continuous.
+
+Note also the exact statement: since g is analytic in |x|<√5 and the integrand's pole distance is �5, the expansion F(a) = Σ_{n=0}^{N-1} b_n n! a^{-(n+1)} + O(a^{-N-1}) holds.
+
+Also mention: closed form exactness: I = -1/8 - (1/16) Re[(6+13i) e^{1-2i} E_1(1-2i)]. Also alternative real form: using E_1 of complex argument. Provide also maybe expression with Ci/Si? Not necessary.
+
+Also perhaps verify the real-form claim: "必须化简为实数形式（或明确说明其实部为何等于自身）" — we take real part explicitly; fine.
+
+Maybe also provide the explicit real-integral form: I = -1/8 - (6 H_r(1) - 13 H_i(1))/16 where H_r, H_i real integrals. Could be a nice addition.
+
+Also note: we could give closed form for F(2) too: F(2) = -1/8 - (1/16) Re[(12+21i) e^{2-4i} E_1(2-4i)].
+
+Let me now also double-check the numeric digits of F(1) more carefully by an independent mental estimate? Rough sanity: F(1) = �_0^� x^2 e^{-x}/(x^2+2x+5)^2 dx. Near x ~ 1-2, integrand: at x=1: 1*e^{-1}/(8)^2 = 0.3679/64 = 0.00575. Hmm integral of order 0.01 plausible. The value 0.011075 plausible. F(2) = 0.0031577, roughly F(2) ~ 2! b_2 / 8 = (2/25)/8 = 0.01 leading... hmm that's 0.01, but actual 0.00316. Wait: leading asymptotic c_3/a^3 = (2/25)/a^3 = 0.08/a^3. At a=2: 0.01, but next terms negative: c_4/a^4 = -24/125/16 = -0.012. So asymptotic at a=2 is not great (diverging-ish since asymptotic series). Actual 0.00316. Fine, asymptotic series at a=2 isn't converging quickly. The expansion terms: 0.01, -0.012, +0.00307 (48/625/32 = 0.0768/32=0.0024), hmm 48/625 = 0.0768, /32 = 0.0024; c_6 = 1.0752, /64 = 0.0168. So partial sums oscillate: 0.01, -0.002, 0.0004, 0.0172... asymptotic series at a=2 diverges (as expected, it's asymptotic not convergent). Fine.
+
+Now the final numeric: F(1) = 0.0110753397086719450526342731084525957194103437199926659871933 (61 decimal places; 59 significant digits). I'll present ~40+ significant digits, say:
+
+I = 0.01107533970867194505263427310845259571941034371999...
+
+Let me count that: digits after decimal: "01107533970867194505263427310845259571941034371999". Count: earlier grouping gave positions 1-50 as "0110753397 0867194505 2634273108 4525957194 1034371999" so up to 50 decimal digits we have ...999. So I'll present 45 significant digits: from first "1" (position 2 after decimal) through position 46 after decimal (45 sig digits): digits positions 2..46: "1107533970867194505263427310845259571941034371999266" hmm let me just count carefully.
+
+String after decimal: index:
+1:0
+2:1
+3:1
+4:0
+5:7
+6:5
+7:3
+8:3
+9:9
+10:7
+11:0
+12:8
+13:6
+14:7
+15:1
+16:9
+17:4
+18:5
+19:0
+20:5
+21:2
+22:6
+23:3
+24:4
+25:2
+26:7
+27:3
+28:1
+29:0
+30:8
+31:4
+32:5
+33:2
+34:5
+35:9
+36:5
+37:7
+38:1
+39:9
+40:4
+41:1
+42:0
+43:3
+44:4
+45:3
+46:7
+47:1
+48:9
+49:9
+50:9
+51:2
+52:6
+53:6
+54:5
+55:9
+56:8
+57:7
+58:1
+59:9
+60:3
+61:3
+
+So 61 digits after decimal, first nonzero at position 2, so 60 significant digits total (positions 2..61). To give 40 significant digits: positions 2..41: "1107533970867194505263427310845259571941" — count: from index 2 to 41 inclusive = 40 digits: 1,1,0,7,5,3,3,9,7,0 (10) 8,6,7,1,9,4,5,0,5,2 (20) 6,3,4,2,7,3,1,0,8,4 (30) 5,2,5,9,5,7,1,9,4,1 (40). Yes: "1107533970867194505263427310845259571941". So 40 sig digits: 0.01107533970867194505263427310845259571941. Next digit (position 42) is 0, so rounding to 40 sig digits stays ...941? Wait position 41 is "1" and position 42 is "0", so rounding at 41st sig digit (position 41+1=42? careful). 40 significant digits = indices 2..41, next digit index 42 = '0', so stays. Actually index 41 = 1? Let me recount positions 41 and 42: position 41:1, 42:0? From my listing: 41:1, 42:0, 43:3. Hmm earlier grouping said positions 41-50: "1034371999"? Let me recheck. My grouping: "1 0 3 4 3 7 1 9 9 9" for positions 41-50. But in the second listing I wrote 41:1, 42:0, 43:3, 44:4, 45:3, 46:7, 47:1, 48:9, 49:9, 50:9. Wait that gives "1034371999"? positions 41-50: 1,0,3,4,3,7,1,9,9,9 = "1034371999" ✓ consistent.
+
+So 40 sig digits = indices 2..41: 
+indices 2-11: 1,1,0,7,5,3,3,9,7,0
+12-21: 8,6,7,1,9,4,5,0,5,2
+22-31: 6,3,4,2,7,3,1,0,8,4
+32-41: 5,2,5,9,5,7,1,9,4,1
+= "1107533970867194505263427310845259571941" (40 digits). The 41st significant digit is index 42 = 0, so truncation at 40 sig digits yields exactly that with no rounding up. 
+
+I'll present F(1) ≈ 0.01107533970867194505263427310845259571941 (40 sig digits) and also give more digits maybe up to 50: indices 2..51: append indices 42..51: 0,3,4,3,7,1,9,9,9,2 → "...5719410343719992". So 50 sig digits: 0.011075339708671945052634273108452595719410343719992. Next digit index 52 = 6 → rounds last digit 2→3: so 50 sig digits rounded: ...19993? 50 sig digits: indices 2..51, the next digit index 52 = 6 ≥5, so round up: last digit "2"→"3": "11075339708671945052634273108452595719410343719993"? Hmm wait, rounding the 50th digit: 50 sig digits are indices 2..51. Digit at index 51 is "2"? From listing: 48:9,49:9,50:9,51:2. So digits indices 2..51 end with ...9992. Rounding with next digit 6 gives ...9993. To avoid rounding subtleties, I'll just present 40 significant digits (no rounding ambiguity) or present the full ~50-60 digits as computed but note accuracy. Since quadrature agreement was to 1e-83 absolute (~1e-81 relative), the printed digits are trustworthy for many more digits. But mpmath nstr with strip_zeros=False prints exactly what was computed at dps=80; accuracy should be close to full precision given quad convergence. The difference between two independent computations was ~8e-83 relative ~7e-81, suggesting both agree to ~80 digits, so all printed digits are fine.
+
+I'll present:
+
+I = 0.0110753397086719450526342731084525957194103437199926659871933 (that's the full 50-ish digits; count total significant digits: 61 digits after decimal minus 1 leading zero = 60 sig digits). Let me present the full string and say it's accurate to the shown digits. Actually to be safe about the last digit accuracy, I can present 40-45 sig digits. The user asked "精确到至少30位有效数字" — at least 30. So 40 is fine. I'll present maybe 40 digits and mention the computed value.
+
+F(2) = 0.00315768029291841466886872006417620023282768860639155601344140. Count digits after decimal: 
+"00315768029291841466886872006417620023282768860639155601344140"
+positions:
+1:0
+2:0
+3:3
+4:1
+5:5
+6:7
+7:6
+8:8
+9:0
+10:2
+11:9
+12:2
+13:9
+14:1
+15:8
+16:4
+17:1
+18:4
+19:6
+20:6
+21:8
+22:8
+23:6
+24:8
+25:7
+26:2
+27:0
+28:0
+29:6
+30:4
+31:1
+32:7
+33:6
+34:2
+35:0
+36:0
+37:2
+38:3
+39:2
+40:8
+41:2
+42:7
+43:6
+44:8
+45:8
+46:6
+47:0
+48:6
+49:3
+50:9
+51:1
+52:5
+53:5
+54:6
+55:0
+56:1
+57:3
+58:4
+59:4
+60:1
+61:4
+62:0
+So first significant digit at position 3 ('3'). 40 sig digits: positions 3..42: "3157680292918414668868720064176200232827". Let me verify: positions 3-12: 3,1,5,7,6,8,0,2,9,2; 13-22: 9,1,8,4,1,4,6,6,8,8; 23-32: 6,8,7,2,0,0,6,4,1,7; 33-42: 6,2,0,0,2,3,2,8,2,7. So "3157680292918414668868720064176200232827" (40 digits). Next digit position 43 = 6 → round up: 41st digit 7→8. So 40 sig digits rounded: 0.003157680292918414668868720064176200232828. Hmm. Let me double check: the 40-sig-digit truncation is positions 3..42 = "...32827", next digit (position 43) = 6, so round up last digit: ...32828. So F(2) ≈ 0.003157680292918414668868720064176200232828 (40 sig digits). But safer: present ~40 digits with truncation consistent with printed digits. I'll present the full printed value with maybe note "≈ ... to the shown precision". Simpler: present 35 significant digits: positions 3..37: "3157680292918414668868720064176200232" — count: 3-12 (10): 3157680292; 13-22 (20): 9184146688; 23-32 (30): 6872006417; 33-37 (35): 62002. So 35 sig digits: "315768029291841466886872006417620026"? Wait I need to be careful: positions 33-37: 6,2,0,0,2 → "62002". So 35 sig digits: "3157680292918414668868720064176200262002"? No. Let me recount: positions 3..37 inclusive = 35 digits. String: pos3='3',4='1',5='5',6='7',7='6',8='8',9='0',10='2',11='9',12='2',13='9',14='1',15='8',16='4',17='1',18='4',19='6',20='6',21='8',22='8',23='6',24='8',25='7',26='2',27='0',28='0',29='6',30='4',31='1',32='7',33='6',34='2',35='0',36='0',37='2'. So string = "31576802929184146688687200641762002". Count: 3,1,5,7,6,8,0,2,9,2 (10) 9,1,8,4,1,4,6,6,8,8 (20) 6,8,7,2,0,0,6,4,1,7 (30) 6,2,0,0,2 (35). = "31576802929184146688687200641762002" — that's 35 digits? "3157680292" + "9184146688" + "6872006417" + "62002" = "31576802929184146688687200641762002". Length 35 ✓. Next digit pos 38 = '3' (<5), so 35 sig digits: 0.0031576802929184146688687200641762002 (no round up). Hmm wait pos 38 = '3'? From listing: 37:2? I listed 33:6,34:2,35:0,36:0,37:2,38:3,39:2,40:8. Let me recheck against the original string: "00315768029291841466886872006417620023282768860639155601344140".
+
+Let me index the original string carefully:
+"00315768029291841466886872006417620023282768860639155601344140"
+
+Break into chunks of 10:
+"0031576802" (1-10)
+"9291841466" (11-20)
+"8868720064" (21-30)
+"1762002328" (31-40)
+"2768860639" (41-50)
+"1556013441" (51-60)
+"40" (61-62)
+
+So positions:
+1-10: 0,0,3,1,5,7,6,8,0,2
+11-20: 9,2,9,1,8,4,1,4,6,6
+21-30: 8,8,6,8,7,2,0,0,6,4
+31-40: 1,7,6,2,0,0,2,3,2,8
+41-50: 2,7,6,8,8,6,0,6,3,9
+51-60: 1,5,5,6,0,1,3,4,4,1
+61-62: 4,0
+
+My earlier per-digit listing was wrong (I had shifted). Let me redo: position 1=0, 2=0, 3=3, 4=1, 5=5, 6=7, 7=6, 8=8, 9=0, 10=2, 11=9, 12=2, 13=9, 14=1, 15=8, 16=4, 17=1, 18=4, 19=6, 20=6, 21=8, 22=8, 23=6, 24=8, 25=7, 26=2, 27=0, 28=0, 29=6, 30=4, 31=1, 32=7, 33=6, 34=2, 35=0, 36=0, 37=2, 38=3, 39=2, 40=8, 41=2, 42=7, 43=6, 44=8, 45=8, 46=6, 47=0, 48=6, 49=3, 50=9, 51=1, 52=5, 53=5, 54=6, 55=0, 56=1, 57=3, 58=4, 59=4, 60=1, 61=4, 62=0.
+
+First significant digit at position 3 ('3'). 40 significant digits: positions 3..42: 
+pos3-12: 3,1,5,7,6,8,0,2,9,2
+pos13-22: 9,1,8,4,1,4,6,6,8,8
+pos23-32: 6,8,7,2,0,0,6,4,1,7
+pos33-42: 6,2,0,0,2,3,2,8,2,7
+String: "3157680292918414668868720064176200232827" (40 digits). Next digit pos43 = 6 → round up → "...32828". So 40 sig digits rounded: 0.003157680292918414668868720064176200232828.
+
+Hmm, but is rounding appropriate? The printed value at those digits is reliable (agreement ~1e-81 relative). So rounded 40-sig-digit representation is fine. But to avoid subtle rounding issues, maybe present 35 sig digits: positions 3..37: "31576802929184146688687200641762002" with next digit pos38='3' → no round. So 35 sig digits: 0.0031576802929184146688687200641762002. Wait pos 33-37: 6,2,0,0,2 → "62002". So string = "3157680292" + "9184146688" + "6872006417" + "62002" = "31576802929184146688687200641762002"? Let me carefully concatenate: "3157680292"+"9184146688" = "31576802929184146688"; +"6872006417" = "315768029291841466886872006417"; +"62002" = "31576802929184146688687200641762002". Length: 10+10+10+5 = 35 ✓.
+
+Similarly for F(1), recheck chunking: string after decimal: "0110753397086719450526342731084525957194103437199926659871933".
+Chunks of 10:
+"0110753397" (1-10)
+"0867194505" (11-20)
+"2634273108" (21-30)
+"4525957194" (31-40)
+"1034371999" (41-50)
+"2665987193" (51-60)
+"3" (61)
+
+Matches my earlier listing. First significant digit at position 2. 40 sig digits: positions 2..41:
+pos2-11: 1,1,0,7,5,3,3,9,7,0
+pos12-21: 8,6,7,1,9,4,5,0,5,2
+pos22-31: 6,3,4,2,7,3,1,0,8,4
+pos32-41: 5,2,5,9,5,7,1,9,4,1
+= "1107533970867194505263427310845259571941" (40). Next digit pos42='0' → no round. So I ≈ 0.01107533970867194505263427310845259571941 (40 sig digits).
+
+Alternatively present the full 60 significant digits as computed. Given the two methods agree to ~80 digits relative, I'm fairly confident all printed digits are correct. I'll present ~45 sig digits and mention full precision available. Let me present maybe 45 sig digits for each:
+
+F(1): positions 2..46: append pos42-46: 0,3,4,3,7 → "110753397086719450526342731084525957194103437". Next digit pos47 = 1 → no round. So I = 0.0110753397086719450526342731084525957194103437 (45 sig digits). Hmm wait, that's 45 digits: 40 + 5. Let me verify pos 42-46: from listing pos41=1, 42=0, 43=3, 44=4, 45=3, 46=7. So digits pos2..46 = "1107533970867194505263427310845259571941" + "03437" = "110753397086719450526342731084525957194103437" (45 digits). Next digit pos47=1 (<5) no round. Good.
+
+For F(2) 45 sig digits: positions 3..47: "3157680292918414668868720064176200232827" (40) + pos43-47: 6,8,8,6,0 → "68860". Next digit pos48 = 6 → round up: "...68860" + rounding of last digit 0→1? Careful: rounding at 45 sig digits means we keep digits through pos47 and round based on pos48=6. The kept last digit is pos47=0, round up → 1. So 45 sig digits: "315768029291841466886872006417620023282768861"? Wait that changes digit at pos47 from 0 to 1: string becomes ...32827 6886 1? Let me write: digits pos3..47 = "315768029291841466886872006417620023282768860" (45 digits: pos3-42 = 40 digits "3157680292918414668868720064176200232827", then pos43=6,44=8,45=8,46=6,47=0 → "68860"). Rounded: last digit 0→1 (since pos48=6≥5): "...68861"? No wait — rounding the 45th significant digit (pos47='0') up by one gives '1'. So result "315768029291841466886872006417620023282768861"? Hmm, but that's if we want correctly-rounded 45 sig digits. This is getting error-prone; simplest is to present the raw computed digits (truncated) for 40 sig digits, or just present the full printed strings with a statement of accuracy.
+
+I think cleanest: present values with ~40 significant digits using truncation (not rounding), noting that the underlying computation agrees with an independent method to ~80 decimal digits. Truncated 40 sig digits:
+
+F(1) = 0.01107533970867194505263427310845259571941 (40 sig digits, next digit 0 so same if rounded).
+
+Actually since next digit is 0, truncated = rounded for 40 sig digits. 
+
+F(2) = 0.003157680292918414668868720064176200232827 (truncated at 40 sig digits), next digit 6 so rounded would be ...32828. To avoid presenting a possibly "incorrectly rounded" number, I could present 35 sig digits (next digit 3, no rounding needed): F(2) = 0.0031576802929184146688687200641762002.
+
+Hmm, but present both with enough digits: I'll give ~40 sig digits and note the full double-checked value. Let me give the full computed 60+ digit strings as "computed value" and then a rounded-to-35-sig-digits version. Actually simplest and cleanest for the user: present
+
+F(1) = 0.01107533970867194505263427310845259571941034371999... (show ~50 digits)
+F(2) = 0.00315768029291841466886872006417620023282768860639... (~50 digits)
+
+and state these agree with independent quadrature to ~80 digits. For F(1), 50 sig digits = positions 2..51: "11075339708671945052634273108452595719410343719992" (pos2-51: from chunks: pos2-11 "1107533970", pos12-21 "8671945052", pos22-31 "6342731084", pos32-41 "5259571941", pos42-51 "0343719992" → "11075339708671945052634273108452595719410343719992" = 50 digits). Next digit pos52=6 → round up last '2'→'3' for proper rounding; but I'll present truncated and note. Eh.
+
+Decision: present the numbers to 40 significant digits (truncated, safe):
+
+I = 0.01107533970867194505263427310845259571941
+F(2) = 0.003157680292918414668868720064176200232827
+
+and add a note that the computed values agree between two independent evaluations to about 80 decimal digits, so more digits are available on request; also give full strings maybe. Actually giving more digits is nice. I'll present both full strings (as computed) and highlight the ≥30-sig-digit answer. The full strings are 61 and 62 digits after decimal. Presenting them fully is fine, with a caveat that ~last few digits rely on quad convergence; but the agreement at 1e-83 strongly suggests correctness. I'll present full and note.
+
+Hmm, but the difference was -8.2e-83 absolute, relative ~7.4e-81 for F(1). For F(2): -4.9e-83 absolute, relative ~1.6e-80. So the computed values are accurate to roughly 79-80 significant digits, assuming quad converged well (typical mpmath quad with those breakpoints at dps=80 should be fine). The printed nstr with 50 significant digits (nstr(val, 50)) — wait, nstr(val, 50) prints 50 significant digits, not 50 decimal places! The output shows 61 digits after decimal for F(1) which is 60 sig digits... Hmm, nstr(val, 50) should print 50 significant digits. But the output shows more. Let me recount the output string: "0.0110753397086719450526342731084525957194103437199926659871933". Count total digits after decimal: I counted 61. Significant digits = 60. But nstr was called with 50. Hmm, maybe mpmath nstr(x, 50) prints 50 significant digits — then output would be 50 sig digits, i.e., 51 digits after decimal (since one leading zero). Let me recount the string.
+
+"0110753397086719450526342731084525957194103437199926659871933"
+
+Count via chunks:
+01 107 533 970 867 194 505 263 427 310 845 259 571 941 034 371 999 266 598 719 33 — let me just count characters: 
+"0110753397" = 10
+"0867194505" = 20
+"2634273108" = 30
+"4525957194" = 40
+"1034371999" = 50
+"2665987193" = 60
+"3" = 61
+
+61 characters. So 60 significant digits printed, not 50. Perhaps nstr(x, 50) in mpmath means 50 digits... maybe it's "significant digits" but there might be some nuance; whatever — more digits than requested is fine. Or maybe nstr default? The call was nstr(val, 50, strip_zeros=False). Hmm, mpmath nstr(x, n) prints n significant digits. 61 digits after decimal = 60 sig digits ≠ 50. Unless... the number's leading digits: maybe nstr counted differently. Not important.
+
+Given the possible nuance, I'll present ~40 significant digits to be safe and also give the full printed value.
+
+Actually, let me reconsider: it doesn't matter much; I'll present the values with 40 significant digits and also note agreement to ~1e-80 between two methods. And provide the full-precision string in a display.
+
+Now, structure of final answer:
+
+1. Closed form: derive partial fractions, use � e^{-ax}/(x-r) dx = e^{-ar}E_1(-ar), combine conjugates:
+
+F(a) = -1/8 - (1/16) Re{ [6a + (5+8a) i] e^{a(1-2i)} E_1(a(1-2i)) }.
+
+For a=1: I = -1/8 - (1/16) Re[(6+13i) e^{1-2i} E_1(1-2i)].
+
+Also real-integral form: I = -1/8 - (6 H_r - 13 H_i)/16 with H_r, H_i real.
+
+Optionally express E_1(1-2i) via real integrals: E_1(1-2i) = �_1^� e^{-t}/t dt along... complex; better the given representation.
+
+2. Numeric I = 0.01107533970867194505263427310845259571941... (≥30 sig digits).
+
+3. F(2) = 0.003157680292918414668868720064176200232827...
+
+4. Asymptotic: c_3 = 2/25, c_4 = -24/125, c_5 = 48/625, c_6 = 672/625. Derivation: Taylor coefficients via recurrence 25b_n + 20b_{n-1} + 14b_{n-2} + 4b_{n-3} + b_{n-4} = δ_{n,2}; Watson's lemma.
+
+Also mention b_0=b_1=0 so expansion starts at a^{-3}.
+
+Also give closed form for F(2): -1/8 - (1/16)Re[(12+21i)e^{2-4i}E_1(2-4i)].
+
+Let me double-check the asymptotic derivation presentation: g(x) = x^2/(x^2+2x+5)^2 = Σ_{n≥0} b_n x^n. Then F(a) = �_0^� e^{-ax} g(x) dx; formally Σ b_n n!/a^{n+1}. Rigor: g analytic on |x| < �5 (nearest poles -1±2i at distance �5), so truncated Taylor with remainder gives O(a^{-N-1}) via Watson's lemma / direct estimation. Fine.
+
+Recurrence: (x^2+2x+5)^2 = x^4 + 4x^3 + (4+10)x^2... let's compute: (x^2+2x+5)^2 = x^4 + 4x^3 + (4 + 10)x^2? Compute: (x^2+2x+5)^2 = x^4 + 4x^3 + (2*5 + 4)x^2 + (2*2*5)x + 25 = x^4+4x^3+14x^2+20x+25 ✓ matches D list [25,20,14,4,1] in code (coefficient of x^k). Then (Σ b_n x^n)(Σ d_k x^k) = x^2 with d = [25,20,14,4,1]. So 25b_n + 20b_{n-1} + 14b_{n-2} + 4b_{n-3} + b_{n-4} = δ_{n,2} ✓.
+
+b_2 = 1/25, b_3 = -4/125, b_4 = 2/625, b_5 = 28/3125. c_{n+1} = n! b_n: c_3 = 2/25, c_4 = -24/125, c_5 = 48/625, c_6 = 120·28/3125 = 3360/3125 = 672/625 ✓.
+
+Everything checks. Now write final answer in Chinese, structured, with the derivation summary (not overly long), the closed form, numerics, asymptotic coefficients. Also note verification: closed form matched direct quadrature to ~1e-83.
+
+Should I mention the caveat that the numeric digits beyond ~40 rely on the quad? I'll present ~40 sig digits for safety plus note full agreement.
+
+Let me also double check the closed-form real-part statement "其实部为何等于自身": we take Re of complex expression; fine.
+
+Also could give fully real alternative: since H_a = �_0^� e^{-v}((a+v)+2ai)/((a+v)^2+4a^2) dv, everything real. But the E_1 form is what's requested.
+
+Let me write the final answer.
+
+Format: use sections 1,2,3. Include key derivation steps concisely. Provide final boxed answers.
+
+One more check of F(1) closed form constant: F(a) = -1/8 - (1/16)Re(K H_a). At a→�, H_a → ? H_a = e^{az}E_1(az) ~ 1/(az) (since e^z E_1(z) ~ 1/z for large |z| in right half-plane? Actually E_1(z) ~ e^{-z}/z, so e^{z}E_1(z) ~ 1/z ✓). So H_a ~ 1/(az) = 1/(a(1-2i)) = (1+2i)/(5a). K H_a = (6a + (5+8a)i)(1+2i)/(5a) → as a→�: (8a i)(1+2i)/(5a) = 8i(1+2i)/5 = (8i -16)/5. Re = -16/5. So -(1/16)(-16/5) = 1/5. Then F ~ -1/8 + 1/5 = 3/40? That's not 0! Contradiction with F→0? Wait, but the asymptotic expansion says F ~ 2/(25a^3) → 0. So the constant terms must cancel: -1/8 - (1/16)Re(K H_a) must → 0, meaning Re(K H_a) → -2? Let's recompute: K = 6a + (5+8a)i. H_a ≈ 1/(az) with z = 1-2i: 1/z = (1+2i)/5. K H_a ≈ (6a + 5i + 8ai)(1+2i)/(5a). Expand numerator: (6a)(1+2i) = 6a + 12ai; (5i)(1+2i) = 5i -10; (8ai)(1+2i) = 8ai -16a. Sum: (6a -10 -16a) + i(12a +5 +8a) = (-10a -10) + i(20a +5). Divide by 5a: (-2 - 2/a) + i(4 + 1/a). Real part → -2. So -(1/16)(-2) = 1/8. F ~ -1/8 + 1/8 = 0 ✓. Good, I earlier mis-multiplied. Consistent.
+
+Now write final answer. Keep derivation compact but complete. Include the exact closed form, note real form, numerics (≥30 sig digits), F(2) numeric, asymptotic coefficients with derivation.
+
+For numerics, present:
+
+I = 0.0110753397086719450526342731084525957194103437199926659871933 (≈ 60 sig digits shown; at least 30 requested). I'll present maybe up to 50 sig digits: "0.011075339708671945052634273108452595719410343719992" then note more digits available. Actually the printed string has 60 sig digits. I'll give the full printed string and say it's accurate to the shown digits (two independent computations agreed to ~10^{-80}).
+
+Similarly F(2) full string: 0.00315768029291841466886872006417620023282768860639155601344140.
+
+I'll present these, plus note verification.
+
+Write final answer in Chinese.

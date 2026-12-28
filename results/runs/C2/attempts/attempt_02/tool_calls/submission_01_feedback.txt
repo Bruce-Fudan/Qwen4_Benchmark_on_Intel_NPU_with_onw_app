@@ -1,0 +1,21 @@
+exit_code: 1
+elapsed_seconds: 0.182
+stdout:
+
+stderr:
+Traceback (most recent call last):
+  File "/workspace/.qwen4_bench/runs/C2/attempts/attempt_02/sandbox/smoke.py", line 9, in <module>
+    assert execute(
+           ~~~~~~~^
+        "SELECT dept, COUNT(*) AS n, SUM(x) AS s FROM t GROUP BY dept ORDER BY dept", T
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ) == [{"dept": "a", "n": 2, "s": 30}, {"dept": "b", "n": 1, "s": None}]
+    ^
+  File "/workspace/.qwen4_bench/runs/C2/attempts/attempt_02/sandbox/solution.py", line 864, in execute
+    results.sort(key=cmp_to_key(_make_cmp(keys)))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/.qwen4_bench/runs/C2/attempts/attempt_02/sandbox/solution.py", line 708, in cmp
+    c = _cmp_order(va, vb)
+  File "/workspace/.qwen4_bench/runs/C2/attempts/attempt_02/sandbox/solution.py", line 534, in _cmp_order
+    raise QueryError("cannot order-compare %s with %s" % (type(l).__name__, type(r).__name__))
+solution.QueryError: cannot order-compare dict with dict

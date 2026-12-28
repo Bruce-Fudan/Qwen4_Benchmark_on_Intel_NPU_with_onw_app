@@ -1,0 +1,14 @@
+{
+  "run_id": "MP1_pure",
+  "qid": "MP1",
+  "category": "math_physics",
+  "setting": "pure",
+  "status": "completed",
+  "attempts": 1,
+  "last_attempt_dir": "results/runs/MP1_pure/attempts/attempt_01",
+  "error": null,
+  "finished_at": "2026-12-27T19:20:34+00:00",
+  "graded": false,
+  "grading_ledger": "results/grading/MP1.md",
+  "score": null
+}

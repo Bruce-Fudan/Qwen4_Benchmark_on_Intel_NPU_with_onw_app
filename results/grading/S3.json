@@ -1,0 +1,31 @@
+{
+  "qid": "S3",
+  "category": "science",
+  "runs": [
+    {
+      "run_id": "S3",
+      "status": "completed",
+      "score": 100.0,
+      "criteria": [
+        {"item": "Q1 ITT = 0.46 - 0.44 = 0.02", "points": 8, "max": 8, "note": "final_answer.md L6-14; intermediate means 460/1000 and 440/1000 correct"},
+        {"item": "Q1 first stage = 0.60 - 0.10 = 0.50", "points": 7, "max": 7, "note": "L18-27; 600/1000 vs 100/1000 correct"},
+        {"item": "Q1 Wald = 0.02/0.50 = 0.04", "points": 7, "max": 7, "note": "L29-34 correct"},
+        {"item": "Q1 interpretation of ITT/first stage/Wald", "points": 3, "max": 3, "note": "L36-40; ITT as randomized encouragement effect, first stage as IV strength, Wald as complier causal effect under standard IV assumptions"},
+        {"item": "Q2 type counts: AT=200, NT=800, C=1000, defier=0 (of 2000)", "points": 10, "max": 10, "note": "L46-71; correct counts and cross-check N_C/N=0.50"},
+        {"item": "Q2 E[Y(1)|C]=260/500=0.52 and E[Y(0)|C]=240/500=0.48", "points": 12, "max": 12, "note": "L75-117; 300-40 and 400-160 derivations correct"},
+        {"item": "Q2 verify difference equals Wald (0.04)", "points": 4, "max": 4, "note": "L119-133; also ITT=(N_C/N)*0.04=0.02"},
+        {"item": "Q2 direct identification vs assumption dependence", "points": 4, "max": 4, "note": "L135-138; table quantities directly identified; type split depends on A1+A3; complier means depend on A2+A4. Minor wording slip at L78/L97 attributing AT/NT cross-arm outcome equality to A1 only, but summary correctly includes A2 and numbers unaffected"},
+        {"item": "Q3 (A2) violation: Wald includes direct effect / biased", "points": 8, "max": 8, "note": "L144-164; constant direct effect formula Wald ~ LATE_C + delta/0.50, cannot separate from observed table"},
+        {"item": "Q3 (A3) violation: Wald is weighted mixture of complier and defier effects", "points": 8, "max": 8, "note": "L166-186; first stage pi_C-pi_F, ITT pi_C*Delta_C - pi_F*Delta_F, unstable when pi_C~pi_F"},
+        {"item": "Q3 (A1) violation: IV loses causal interpretation / confounding", "points": 6, "max": 6, "note": "L188-196; ITT/first stage/Wald lose causal meaning, bias direction uncontrolled"},
+        {"item": "Q3 concrete defier composition compatible with observed table + indistinguishability", "points": 8, "max": 8, "note": "L198-229; AT=100, NT=700, C=1100, defier=100 totals, all four cell counts (600,400,100,900) and Y=1 counts (300,160,40,400) match; cross-arm potential outcome consistency verified (complier effect 0, defier effect -0.40); counterfactual indistinguishability explained"},
+        {"item": "Q4 A1 test via baseline X, cannot prove randomization", "points": 5, "max": 5, "note": "L237-253; pre-assignment X, mean difference/t-test/chi-square/logistic joint test; non-significance does not prove independence, post-treatment X invalid"},
+        {"item": "Q4 feasible A2 test design", "points": 5, "max": 5, "note": "L255-265; pre-registered negative control outcome V with E[V|Z] difference / regression V~Z+X; plus dose conditional sensitivity"},
+        {"item": "Q4 limitations of A2 test", "points": 5, "max": 5, "note": "L267; negative control assumption substantive, power issue, offsetting effects, conditioning on D breaks randomization, cannot prove A2"}
+      ],
+      "hidden_tests": null,
+      "summary": "Completed single-turn pure-LLM run (finish_reason=stop, no truncation). All numerical answers match the reference: ITT=0.02, first stage=0.50, Wald=0.04, AT=200/NT=800/C=1000/defier=0, E[Y(1)|C]=0.52, E[Y(0)|C]=0.48. Theory answers cover (A2) direct-effect contamination, (A3) complier-defier weighted mixture, (A1) confounding/loss of causal interpretation; the defier example (AT=100, NT=700, C=1100, defier=100) reproduces all cell counts and Y counts and explains counterfactual indistinguishability. A1 balance testing and A2 negative-control design with limitations are adequate. Only a minor attribution imprecision in Q2 derivation (A1 vs A1+A2/SUTVA) noted; no deduction. Score 100/100."
+    }
+  ],
+  "notes": "Offline grading only; final artifact final_answer.md is byte-identical to api/content_01.txt."
+}

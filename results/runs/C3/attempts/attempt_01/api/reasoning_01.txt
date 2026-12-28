@@ -1,0 +1,706 @@
+We need to implement a deterministic, discrete-time, event-driven DAG workflow scheduler in a single file solution.py, using only the Python standard library.
+
+Let me carefully design this.
+
+Data model:
+- tasks: list of dicts with id, deps (default []), duration, priority (default 0), max_retries (default 0), fail_attempts (default 0).
+- Validation:
+  - tasks must be a list? The API says tasks: list[dict]. Validate type is list, each element is dict.
+  - id: non-empty str, unique.
+  - deps: list of ids; duplicates collapse; cannot depend on self; deps must exist; no cycles.
+  - duration: positive int (not bool).
+  - priority: int, default 0; can be negative.
+  - max_retries: non-negative int, default 0.
+  - fail_attempts: non-negative int, default 0.
+  - max_workers: positive int, not bool.
+- Any validation failure raises ScheduleError.
+
+Simulation:
+- Event-driven discrete time. Events: at each time t, first complete tasks that end at t, update states (release workers, unlock dependents, decide retry or permanent failure), then schedule ready tasks using idle workers ordered by priority desc, id asc.
+- A task becomes ready when all deps succeeded (for root tasks, ready at t=0).
+- Scheduling: at time t, after completions processed, while there are idle workers and ready tasks: pick best ready task (priority desc, id asc), start attempt.
+- Attempt: task's attempt number = attempt_count + 1. If attempt_number <= fail_attempts, it will fail at end; else success.
+- On failure: if attempt_number <= max_retries, task becomes ready again (retry). Else permanent fail: status "failed", dependents never run (will become "skipped").
+- On success: status "success", unlock dependents (decrement pending dep counts; when all deps succeeded, dependent becomes ready — at the same time t, then scheduled at t).
+- Simulation ends when no running tasks and no ready tasks.
+
+Skipped tasks: tasks that never succeeded and never permanently failed, but couldn't run because a dep failed... Actually "所有从未成功运行且因依赖失败/被跳过而未完成的任务，最终状态为 skipped". So tasks that never ran (or never succeeded?) — "从未成功运行且因依赖失败/被跳过而未完成" — tasks that never succeeded and were incomplete due to dependency failure/skip. Let me define final statuses:
+- "success": completed at least one successful attempt.
+- "failed": permanently failed (all attempts exhausted, i.e., fail_attempts >= max_retries + 1 effectively, or a failed attempt where attempt > max_retries).
+- "skipped": tasks that never ran to completion because one of their ancestors failed or was skipped. What about a task that ran some attempts and failed permanently? That's "failed". What about a task whose deps include a failed or skipped task? It never becomes ready; final status "skipped".
+
+Edge: a task with no successful run but that never got scheduled because dep failed → skipped.
+
+Note: "failed" tasks' dependents: never run → skipped. What about dependents of dependents? Propagate skip transitively.
+
+Also, what about tasks that have deps that are skipped? They're also skipped.
+
+Implementation approach:
+
+Since everything is deterministic and event-driven, we can simulate with an event queue of times. Simpler: time loop.
+
+State per task:
+- id, deps (set), duration, priority, max_retries, fail_attempts.
+- attempt_count: number of attempts started.
+- status: "pending" initially.
+- pending_deps: number of deps not yet succeeded (initially len(deps)).
+- In state: "running" or "ready" or "done".
+
+Event-driven simulation:
+
+```
+current_time = 0
+running = []  # list of (end_time, task_id, attempt_number)
+ready_heap = []  # we can use a sorted selection
+```
+
+Loop:
+1. Process completions at current_time: for each running attempt with end_time == current_time, in some order? Completion events at same time: "同一时刻完成的任务先一起完成并更新状态" — they all complete together, then updates happen. Since all completions at same time are processed before scheduling, and updates don't affect each other (each completion updates its task's state and possibly unlocks dependents), order among completions at the same time doesn't matter as long as all are processed before scheduling. But for determinism of attempts list ordering, attempts are sorted by (start, task_id, attempt) anyway.
+
+Actually wait — could two tasks with the same id... no, ids unique.
+
+Processing completions at time t:
+- For each running attempt ending at t: determine success/failure based on attempt number a vs fail_attempts.
+  - Record attempt with status.
+  - If success: task_status = success; mark done. Decrement pending count for each dependent; if dependent's pending count becomes 0, dependent becomes ready (at time t).
+  - If failure: if a <= max_retries: task becomes ready again (retry) — but note attempt_count increments each start. If a > max_retries: task permanently failed → status "failed", mark all dependents as "skipped" (transitively, since dependents of failed/skipped never run).
+
+Hmm, when a task permanently fails, we should propagate skip to all descendants that are not already done. Let's handle: at the end, compute skipped: any task that is not success/failed but whose completion was blocked. Actually simpler: after simulation ends, for each task with status not in (success, failed), determine if it's skipped. But what statuses can remain? A task that is still "pending" with some deps unsucceeded. Those are skipped because a dep failed or got skipped. But also careful: a task could have attempt_count > 0 and have failed attempts but not permanently failed? No — if it failed attempt a with a <= max_retries, it becomes ready again; it will keep retrying until either success or permanent fail. Could simulation end while a retry task is pending in ready queue? No — simulation ends only when no running and no ready. If a task is awaiting retry, it's in ready queue, so simulation continues. If a task is running, simulation continues. So all tasks end as success or failed during the simulation... wait, except tasks blocked by failed deps.
+
+But careful: a task that becomes ready again for retry — when do we add it? At completion processing time t, it's added to ready set. Then scheduling at time t uses it. Good.
+
+But there's a subtlety: a task that permanently fails — its dependents never become ready. At the end, dependents remain in initial state with status unset. Final status for them: "skipped".
+
+But wait: is it possible for a task to be in a state where some deps succeeded but one dep permanently failed, and the task... it just never becomes ready. At end it's skipped. Yes.
+
+What about a task whose all deps succeeded but... it would be ready. So it either ran or will run. Fine.
+
+So final status determination: success if task succeeded; failed if permanently failed; else skipped. But hmm — is it guaranteed every task ends as success, failed, or skipped? Yes.
+
+However, one more subtlety: "skipped" due to "依赖失败/被跳过" — all non-success non-failed tasks are exactly those blocked. So status = success/failed else skipped. Good.
+
+Scheduling at time t after processing completions:
+- ready set: list of task ids ready to run.
+- While idle workers > 0 and ready non-empty:
+  - Select best: priority desc, then id asc.
+  - Start attempt: attempt_number = attempt_count + 1; attempt_count += 1.
+  - running.append((end = t + duration, task_id, attempt_number)).
+  - workers_used += 1; remove from ready.
+
+Simulation loop structure:
+
+```
+time = 0
+while running or ready:
+    # process events at current time
+    ...
+```
+
+Event-driven: we can maintain a "next event time" = min end time of running tasks. At each iteration:
+- time = next completion time (if any).
+- Process all completions at `time`.
+- Schedule ready tasks.
+- If nothing running and nothing ready: break.
+
+Wait, but the order: at time 0, no completions; schedule. Then jump to next event.
+
+Let me structure:
+
+```
+current_time = 0
+while True:
+    # schedule phase at current_time (after completions already processed, or at t=0)
+    schedule()  # uses ready set and idle workers
+    if not running and not ready:
+        break
+    # advance time to next completion
+    current_time = min end time among running
+    # process completions at current_time
+    process_completions()
+```
+
+Hmm, but schedule at current_time must happen after completions at current_time are processed. So better loop:
+
+```
+current_time = 0
+# At t=0: no completions; schedule.
+process_completions(0)  # none initially
+schedule()
+while running or ready:
+    current_time = min end of running
+    process_completions(current_time)
+    schedule()
+```
+
+But if after scheduling at time `current_time` nothing is running and nothing ready → loop ends. The while condition: after processing completions and scheduling, if no running and no ready, break. Let me write:
+
+```
+current_time = 0
+schedule()  # at t=0 (no completions at t=0 since no tasks started yet)
+while running or ready:
+    if not running:
+        # shouldn't happen if ready non-empty... actually ready non-empty and running empty means schedule failed to start because no idle workers? No—if running empty, all workers idle, so any ready task starts. So ready non-empty & running empty → contradiction, unless max_workers... no. Actually schedule() would have started them. So after schedule(), if ready non-empty then running non-empty. Good.
+    current_time = min(end times of running)
+    process completions at current_time
+    schedule()
+```
+
+Wait, but there's an ordering subtlety: after processing completions at current_time, new tasks become ready (unlocked or retry). Then schedule fills workers. Then if no running and no ready, done. Loop condition handles.
+
+But hold on: process_completions may free workers; schedule uses them. The number of workers = max_workers; running count tracked.
+
+Actually, the loop as written: schedule() at top level each iteration. Let me just write it cleanly:
+
+```
+t = 0
+while True:
+    # (re)schedule at current time t — after any completions at t have been processed
+    schedule_ready(t)
+    if not running:
+        if not ready:
+            break
+        # running is empty but ready non-empty: schedule() would have started all ready tasks
+        # so this cannot happen... but to be safe, t should advance? Actually if ready non-empty and running empty after schedule, that's impossible unless max_workers=0 (not allowed). So just break/continue.
+        break
+    t = min(end for running)
+    process_completions(t)
+```
+
+Hmm wait, this schedules again at time t after processing completions at t — correct since schedule_ready is called after process_completions in the loop? Let's trace:
+
+- t=0: schedule_ready(0) starts tasks. If no running (e.g., empty tasks) and no ready → break. Good.
+- t = min end. process_completions(t) updates states, adds ready/unlocks. Then loop: schedule_ready(t) — schedules at time t using freed workers. Correct per spec: completions first, then scheduling at same time.
+- Then t = next min end, etc.
+
+Yes this works. But careful: schedule_ready(t) at the top of each loop — at first iteration t=0, no completions yet, fine. After that, we call schedule at completion times. But we call schedule_ready at loop top before computing next event. So sequence: schedule(0) → compute t1 → completions(t1) → schedule(t1) → compute t2 → ... Correct.
+
+But there's an issue: if after completions at t, schedule starts nothing (no ready) but running non-empty → continue to next event. If running empty and ready empty → break at top. If running empty and ready non-empty → schedule would have started them (workers free) → contradiction, so not an issue.
+
+Actually wait — one more subtlety: process_completions can add tasks to ready, and also a retrying task. All at time t. Then schedule at t. Good.
+
+Selection rule: among ready tasks, sort by (-priority, id), pick first. Each worker picks one at a time. Since workers are identical and selection is by priority order, "all idle workers select ready tasks in order" = repeatedly pick the best remaining ready task until no idle workers or no ready tasks. Equivalent to picking top min(idle, len(ready)) tasks by order. Yes, greedy sequential selection matches.
+
+Attempt timing: task starts at t, ends at t + duration.
+
+Attempt number: attempt_count increments at start.
+
+At completion time t, for each running attempt with end == t:
+- a = attempt_number.
+- if a <= fail_attempts: status failed.
+  - if a <= max_retries: ready.add(task) (retry).
+  - else: permanent fail; status failed; skip descendants.
+- else: success; unlock dependents.
+
+Record attempts: append record. At end, sort attempts by (start, task_id, attempt). Since deterministic simulation, we can just sort at the end. Note attempts from same task at different times have different starts. Same task two attempts can't have same start. Different tasks can start at same time — sort by task_id.
+
+Wait, can the same task have two attempts with the same start time? No — it's either running or ready, can't start twice concurrently.
+
+But can a task start an attempt, finish at t, and restart at t? Yes (retry at same time). Different start times.
+
+makespan = max end over attempts; 0 if none.
+
+Validation details:
+
+```
+def schedule_workflow(tasks, max_workers):
+    if not isinstance(tasks, list): raise ScheduleError
+    if isinstance(max_workers, bool) or not isinstance(max_workers, int) or max_workers <= 0: raise
+    for each task in tasks:
+        if not isinstance(task, dict): raise
+        id check: isinstance str, non-empty.
+        deps: must be list if present? "deps：依赖任务 id 的列表，默认 []". If missing → []. If present must be list of str. Duplicate → set. Self-dep → error. Missing dep → error. Cycle → error (after building graph, detect via topological check).
+        duration: int not bool, > 0.
+        priority: int not bool, default 0.
+        max_retries: int not bool, >= 0, default 0.
+        fail_attempts: int not bool, >= 0, default 0.
+```
+
+Note "priority：整数" — int, not bool presumably. I'll reject bool for all int fields for consistency.
+
+Unique ids: check duplicates.
+
+Cycle detection: build adjacency, run Kahn's algorithm or DFS. Since deps must exist, build graph. Use iterative Kahn to detect cycle.
+
+Note: "未列出的其他字段忽略" — other fields ignored.
+
+Also deps entries must be strings that exist; if a dep id is not a str? It says deps are ids (strings). Validate isinstance(str) for each dep; non-existent → error.
+
+Duplicate deps collapse: use set. But must validate each is str. Self-dep: if id in deps set → error.
+
+Now, let me also think about whether tasks list could contain non-dict → error.
+
+Now the simulation with skipping propagation: when a task permanently fails, mark all transitive dependents as skipped (only those not already success/failed? A dependent can't be success if its dep failed — success requires all deps succeeded. So descendants are never success. Could a descendant have permanently failed? No — they never ran. So mark all descendants not yet final... simplest: after simulation, status = success/failed else skipped.)
+
+Wait, but what about a task that has dep on a failed task but also... irrelevant. It's blocked. status skipped.
+
+But hold on: is it possible that a task is "ready" but the simulation ends? No, loop continues while ready or running.
+
+Edge: empty tasks list → return the empty structure. Validation passes (empty list is fine), loop: schedule nothing, running empty, ready empty → break. makespan 0, attempts [], task_status {}.
+
+Now let's also double check the "retry" semantics: fail_attempts = number of first attempts that fail. E.g., fail_attempts=2, max_retries=2: attempts 1,2 fail; attempt 3 succeeds (3 > 2). If max_retries=0 and fail_attempts=1: attempt 1 fails (1 <= 1), and a <= max_retries? 1 <= 0 false → permanent fail. If max_retries=3, fail_attempts=1: attempt 1 fails, retry; attempt 2 succeeds.
+
+If fail_attempts > max_retries: e.g., fail_attempts=5, max_retries=2: attempts 1,2,3 fail (3 > 2 → permanent fail at attempt 3). So the task fails permanently when a failed attempt has a > max_retries. Number of attempts = min(fail_attempts, max_retries) + ... let's see: it fails at attempt a where a <= fail_attempts (so attempt fails) and a > max_retries → permanent fail. First such a = max_retries + 1 (if max_retries+1 <= fail_attempts). Total attempts = max_retries + 1. Otherwise if fail_attempts <= max_retries, task eventually succeeds at attempt fail_attempts+1.
+
+Now write the code.
+
+```python
+class ScheduleError(Exception):
+    pass
+
+
+def schedule_workflow(tasks, max_workers):
+    # ---- validation ----
+    if not isinstance(tasks, list):
+        raise ScheduleError("tasks must be a list")
+    if isinstance(max_workers, bool) or not isinstance(max_workers, int) or max_workers <= 0:
+        raise ScheduleError("max_workers must be a positive integer")
+
+    task_ids = set()
+    specs = {}
+    order = []
+    for idx, task in enumerate(tasks):
+        if not isinstance(task, dict):
+            raise ScheduleError(f"task at index {idx} must be a dict")
+        tid = task.get("id")
+        if not isinstance(tid, str) or not tid:
+            raise ScheduleError(f"task at index {idx}: id must be a non-empty str")
+        if tid in task_ids:
+            raise ScheduleError(f"duplicate task id: {tid}")
+        task_ids.add(tid)
+
+        deps_raw = task.get("deps", [])
+        if not isinstance(deps_raw, list):
+            raise ScheduleError(f"task {tid}: deps must be a list")
+        deps = set()
+        for d in deps_raw:
+            if not isinstance(d, str):
+                raise ScheduleError(f"task {tid}: dependency id must be str")
+            if d == tid:
+                raise ScheduleError(f"task {tid}: cannot depend on itself")
+            deps.add(d)
+
+        duration = task.get("duration")
+        if isinstance(duration, bool) or not isinstance(duration, int) or duration <= 0:
+            raise ScheduleError(f"task {tid}: duration must be a positive integer")
+
+        priority = task.get("priority", 0)
+        if isinstance(priority, bool) or not isinstance(priority, int):
+            raise ScheduleError(f"task {tid}: priority must be an integer")
+
+        max_retries = task.get("max_retries", 0)
+        if isinstance(max_retries, bool) or not isinstance(max_retries, int) or max_retries < 0:
+            raise ScheduleError(f"task {tid}: max_retries must be a non-negative integer")
+
+        fail_attempts = task.get("fail_attempts", 0)
+        if isinstance(fail_attempts, bool) or not isinstance(fail_attempts, int) or fail_attempts < 0:
+            raise ScheduleError(f"task {tid}: fail_attempts must be a non-negative integer")
+
+        specs[tid] = {
+            "duration": duration,
+            "priority": priority,
+            "max_retries": max_retries,
+            "fail_attempts": fail_attempts,
+            "deps": deps,
+        }
+        order.append(tid)
+
+    # deps must exist
+    for tid, spec in specs.items():
+        for d in spec["deps"]:
+            if d not in task_ids:
+                raise ScheduleError(f"task {tid}: unknown dependency {d}")
+
+    # cycle detection (Kahn)
+    indeg = {tid: 0 for tid in specs}
+    dependents = {tid: [] for tid in specs}
+    for tid, spec in specs.items():
+        for d in spec["deps"]:
+            indeg[tid] += 1
+            dependents[d].append(tid)
+    queue = sorted(tid for tid in specs if indeg[tid] == 0)  # deterministic, though order irrelevant
+    visited = 0
+    while queue:
+        u = queue.pop()
+        visited += 1
+        for v in dependents[u]:
+            indeg[v] -= 1
+            if indeg[v] == 0:
+                queue.append(v)
+    if visited != len(specs):
+        raise ScheduleError("dependency graph contains a cycle")
+
+    # ---- simulation state ----
+    ...
+```
+
+Wait, self-dep check: `if d == tid` — but also, deps could contain tid via duplicates; handled.
+
+Note: deps set — duplicates collapse. Good.
+
+Simulation:
+
+```
+    running = []  # list of (end, task_id, attempt)
+    ready = set()
+    attempts_started = {}  # tid -> count
+    attempt_records = []
+    pending_deps = {tid: len(specs[tid]["deps"]) for tid in specs}
+    finished = set()  # tasks done (success or failed)
+
+    # ready initially: tasks with no deps
+    for tid in specs:
+        if pending_deps[tid] == 0:
+            ready.add(tid)
+
+    def select_ready():
+        return sorted(ready, key=lambda t: (-specs[t]["priority"], t))
+```
+
+For scheduling, repeatedly pop best. ready set size small; fine.
+
+```
+    def schedule(t):
+        nonlocal running  # not needed
+        while ready and len(running) < max_workers:
+            best = min(ready, key=lambda x: (-specs[x]["priority"], x))
+            ready.remove(best)
+            attempts_started[best] = attempts_started.get(best, 0) + 1
+            a = attempts_started[best]
+            end = t + specs[best]["duration"]
+            running.append((end, best, a))
+```
+
+Hmm wait, running list: we need to process completions at time t = min end. Let me store running as list of (end, tid, attempt); process when end <= current t. Since events sorted, process all with end == t.
+
+Main loop:
+
+```
+    t = 0
+    while True:
+        schedule(t)
+        if not running:
+            if not ready:
+                break
+            # ready non-empty but nothing running after scheduling: impossible
+            # (would mean no idle worker), so just break to avoid infinite loop
+            break
+        t = min(e[0] for e in running)
+        # process completions at t
+        remaining = []
+        for end, tid, a in running:
+            if end != t:
+                remaining.append((end, tid, a))
+                continue
+            spec = specs[tid]
+            if a <= spec["fail_attempts"]:
+                status = "failed"
+            else:
+                status = "success"
+            attempt_records.append({
+                "task_id": tid,
+                "attempt": a,
+                "start": t - spec["duration"],
+                "end": end,
+                "status": status,
+            })
+```
+
+Hmm, start = end - duration = t - duration. Fine, but I could store start in running tuple. Let me store (end, start, tid, a). Simpler.
+
+Continue processing:
+
+```
+            if status == "success":
+                finished.add(tid)
+                for dep_tid in dependents[tid]:
+                    pending_deps[dep_tid] -= 1
+                    if pending_deps[dep_tid] == 0:
+                        ready.add(dep_tid)
+            else:
+                if a <= spec["max_retries"]:
+                    ready.add(tid)
+                else:
+                    finished.add(tid)  # permanently failed
+        running = remaining
+```
+
+Wait — for success, unlock dependents: pending_deps counts unsucceeded deps. Decrement per successful dep. When 0 → ready. But careful: a dependent whose deps all succeeded becomes ready — but could a dependent become ready at t and also... it's just added to ready set; scheduled at t. Good.
+
+Also note: when a task permanently fails, its dependents never become ready (pending_deps won't reach 0). They'll be "skipped" at the end. But also — do we need to actively propagate? At end: status = success/failed based on finished set; but distinguish failed vs skipped. Let me track a `final_status` dict:
+
+- success tasks → "success"
+- permanently failed → "failed"
+- others → "skipped"
+
+Track failed_permanent set. At end:
+
+```
+    task_status = {}
+    for tid in specs:
+        if tid in success_set: "success"
+        elif tid in failed_set: "failed"
+        else: "skipped"
+```
+
+Track success_set and failed_set.
+
+Then attempts sorted by (start, task_id, attempt):
+
+```
+    attempt_records.sort(key=lambda r: (r["start"], r["task_id"], r["attempt"]))
+    makespan = max((r["end"] for r in attempt_records), default=0)
+    task_status sorted by key.
+```
+
+Return dict.
+
+One thing: after processing completions at t and scheduling at t, loop continues: schedule(t) again at top? Let's re-examine loop:
+
+```
+    t = 0
+    while True:
+        schedule(t)
+        if not running:
+            break  # if ready non-empty here, schedule would have started them; safe
+        t = min end
+        process completions at t
+```
+
+Trace: t=0: schedule starts tasks. If running empty & ready empty → break. Suppose running non-empty → t = next end; process completions; loop top: schedule(t) at completion time. Then if running empty and ready empty → break; else t = min end; etc. Correct.
+
+But wait: at the top `if not running: break` — what if ready non-empty and running empty after schedule? That can't happen since schedule fills all idle workers. Unless max_workers... it's >= 1. If ready non-empty, schedule starts at least one. So fine.
+
+But subtle: what if schedule(t) starts tasks, then running non-empty, we compute next t, process, and ready becomes empty and running becomes empty → break at top after schedule. Good.
+
+Now, one more consideration: the loop processes completions strictly at event times. But what about tasks finishing at the same time — handled by processing all with end == t.
+
+Also, the "start" recorded: start = t_start. Store in tuple.
+
+Determinism: everything deterministic. Sorting attempts at end. The order of completion processing within same time doesn't matter since updates are independent (each success unlocks dependents via pending count; each failure affects only its own task). Actually, could processing order matter for ready set? No — set additions commutative. For scheduling order, we use min by key — deterministic regardless of insertion order. Good.
+
+Now the smoke test: tasks a (dur 2, no deps, pri 0), b (dur 1, deps [a], pri 5), c (dur 1, pri 1). max_workers=2.
+
+t=0: ready={a,c}. schedule: workers 2. Best: c (pri 1) then a (pri 0)? Order: min by (-priority, id): c has -1, a has 0 → c first, then a. Both start. c ends at 1, a ends at 2. running=[(1,0,c,1),(2,0,a,1)]... wait store (end, start, tid, a).
+
+t=1: completions: c success. pending for b: 1 dep (a) → remains 1. No new ready. schedule at 1: ready empty, nothing. running: a. t=2: a completes, success → b pending 0 → ready. schedule at 2: b starts (pri 5), ends 3. t=3: b completes. Loop top: running empty, ready empty → break. makespan=3. attempts sorted: (0,a,1 end2), (0,c,1 end1) — sorted by start: both start 0; task_id asc: a, c. So [(a,1,0,2), (c,1,0,1), (b,1,2,3)]. Wait b starts at 2, ends 3. Sorted by start: 0,0,2 → a, c, b. makespan 3. Statuses all success. Matches.
+
+Now let me also double-check the tricky rule: "若当前没有 running 任务且没有 ready 任务，模拟结束" — matches loop.
+
+Now, about validation of `deps` when key missing → default []. If deps is not a list → error. If deps contains non-str → error. Also duplicates allowed (collapse). Self-dep error. Unknown dep error. Cycle error.
+
+Also, should `tasks` be allowed to be a tuple? Spec says list. I'll require list. Hmm, maybe accept any iterable? Spec says list[dict]. Requiring list is fine and strict.
+
+What about `priority` being a float? Reject (must be int). Bool rejection for all int fields.
+
+Now, one more check on the retry semantics interplay with "同一时刻完成的任务先一起完成并更新状态" — e.g., two tasks complete at same t, one unlocks a dependent, another task's failure makes it retry — all added to ready, then scheduled together by priority. My implementation does that since all completions processed before schedule at t.
+
+But wait: there's a subtlety about scheduling at time t when completions happen — the freed workers. schedule() uses len(running) < max_workers; running excludes completed. Good.
+
+Another subtlety: attempt selection "在同一个调度时刻，所有空闲 worker 按以下顺序选择 ready 任务" — yes.
+
+Edge: a task with max_retries > 0 but fail_attempts=0: attempt 1 succeeds (1 > 0). Good.
+
+Now write final code cleanly.
+
+Also handle `tasks` being empty list → returns early structure naturally through simulation (no specs). But validation loop fine. Kahn with empty → visited 0 == 0. Simulation: ready empty, running empty → break. attempts [], makespan 0, task_status {}. Good.
+
+Let me also consider: dependencies listed multiple times — dedupe via set. pending_deps uses len(set). Good.
+
+Cycle detection with deduped deps: indegree counts unique deps. Good.
+
+One more: "依赖必须存在" — check after collecting all ids. Done.
+
+What about a task id appearing in deps of multiple tasks — fine.
+
+Now write the final solution.
+
+```python
+class ScheduleError(Exception):
+    """Raised when the workflow description or parameters are invalid."""
+
+
+def schedule_workflow(tasks, max_workers):
+    # ---------------- validation ----------------
+    if not isinstance(tasks, list):
+        raise ScheduleError("tasks must be a list of task dicts")
+    if isinstance(max_workers, bool) or not isinstance(max_workers, int) or max_workers <= 0:
+        raise ScheduleError("max_workers must be a positive integer")
+
+    seen_ids = set()
+    specs = {}
+    for i, task in enumerate(tasks):
+        if not isinstance(task, dict):
+            raise ScheduleError("tasks[%d] must be a dict" % i)
+        tid = task.get("id")
+        if not isinstance(tid, str) or tid == "":
+            raise ScheduleError("tasks[%d]: 'id' must be a non-empty str" % i)
+        if tid in seen_ids:
+            raise ScheduleError("duplicate task id: %r" % tid)
+        seen_ids.add(tid)
+
+        deps_raw = task.get("deps", [])
+        if not isinstance(deps_raw, list):
+            raise ScheduleError("task %r: 'deps' must be a list" % tid)
+        deps = set()
+        for d in deps_raw:
+            if not isinstance(d, str):
+                raise ScheduleError("task %r: dependency id must be a str" % tid)
+            if d == tid:
+                raise ScheduleError("task %r: cannot depend on itself" % tid)
+            deps.add(d)
+
+        duration = task.get("duration")
+        if isinstance(duration, bool) or not isinstance(duration, int) or duration <= 0:
+            raise ScheduleError("task %r: 'duration' must be a positive int" % tid)
+
+        priority = task.get("priority", 0)
+        if isinstance(priority, bool) or not isinstance(priority, int):
+            raise ScheduleError("task %r: 'priority' must be an int" % tid)
+
+        max_retries = task.get("max_retries", 0)
+        if isinstance(max_retries, bool) or not isinstance(max_retries, int) or max_retries < 0:
+            raise ScheduleError("task %r: 'max_retries' must be a non-negative int" % tid)
+
+        fail_attempts = task.get("fail_attempts", 0)
+        if isinstance(fail_attempts, bool) or not isinstance(fail_attempts, int) or fail_attempts < 0:
+            raise ScheduleError("task %r: 'fail_attempts' must be a non-negative int" % tid)
+
+        specs[tid] = {
+            "deps": deps,
+            "duration": duration,
+            "priority": priority,
+            "max_retries": max_retries,
+            "fail_attempts": fail_attempts,
+        }
+
+    for tid, spec in specs.items():
+        for d in spec["deps"]:
+            if d not in seen_ids:
+                raise ScheduleError("task %r: unknown dependency %r" % (tid, d))
+
+    # cycle detection via Kahn's algorithm
+    indegree = {tid: 0 for tid in specs}
+    dependents = {tid: [] for tid in specs}
+    for tid, spec in specs.items():
+        for d in spec["deps"]:
+            indegree[tid] += 1
+            dependents[d].append(tid)
+    queue = [tid for tid in specs if indegree[tid] == 0]
+    done_count = 0
+    while queue:
+        u = queue.pop()
+        done_count += 1
+        for v in dependents[u]:
+            indegree[v] -= 1
+            if indegree[v] == 0:
+                queue.append(v)
+    if done_count != len(specs):
+        raise ScheduleError("dependency graph contains a cycle")
+
+    # ---------------- simulation ----------------
+    pending_deps = {tid: len(spec["deps"]) for tid, spec in specs.items()}
+    attempts_started = {tid: 0 for tid in specs}
+    ready = set(tid for tid in specs if pending_deps[tid] == 0)
+    running = []  # (end, start, tid, attempt)
+    attempt_records = []
+    succeeded = set()
+    failed = set()
+
+    def schedule(now):
+        while ready and len(running) < max_workers:
+            tid = min(ready, key=lambda x: (-specs[x]["priority"], x))
+            ready.remove(tid)
+            attempts_started[tid] += 1
+            attempt = attempts_started[tid]
+            running.append((now + specs[tid]["duration"], now, tid, attempt))
+
+    now = 0
+    while True:
+        schedule(now)
+        if not running:
+            break
+        now = min(e[0] for e in running)
+        still_running = []
+        for end, start, tid, attempt in running:
+            if end > now:
+                still_running.append((end, start, tid, attempt))
+                continue
+            spec = specs[tid]
+            ok = attempt > spec["fail_attempts"]
+            attempt_records.append({
+                "task_id": tid,
+                "attempt": attempt,
+                "start": start,
+                "end": end,
+                "status": "success" if ok else "failed",
+            })
+            if ok:
+                succeeded.add(tid)
+                for dep in dependents[tid]:
+                    pending_deps[dep] -= 1
+                    if pending_deps[dep] == 0:
+                        ready.add(dep)
+            else:
+                if attempt <= spec["max_retries"]:
+                    ready.add(tid)
+                else:
+                    failed.add(tid)
+        running = still_running
+
+    attempt_records.sort(key=lambda r: (r["start"], r["task_id"], r["attempt"]))
+    makespan = max((r["end"] for r in attempt_records), default=0)
+    task_status = {}
+    for tid in sorted(specs):
+        if tid in succeeded:
+            task_status[tid] = "success"
+        elif tid in failed:
+            task_status[tid] = "failed"
+        else:
+            task_status[tid] = "skipped"
+
+    return {"makespan": makespan, "attempts": attempt_records, "task_status": task_status}
+```
+
+Wait, there's a bug: the loop processes completions at `now` and then loops back to top calling schedule(now) — but `now` is the completion time; however, after schedule at completion time, if nothing running and nothing ready → break. If running non-empty → compute next now. Looks right.
+
+But one issue: after `schedule(now)` at top and `if not running: break` — what if ready is non-empty and running empty after schedule? As discussed, impossible: schedule fills until ready empty or workers full; if running empty, workers not full (max_workers >= 1 > 0 = len(running)), so any ready task gets started. So ready empty after schedule when running empty. But to be safe, the break is fine (can't have ready left otherwise).
+
+Hmm wait, actually there's a subtle issue: could there be an infinite loop where ready tasks exist but never get scheduled? No — every ready task gets scheduled when workers free up. Simulation ends only when no ready/running. Since each task has bounded attempts (max_retries + 1), and durations positive, time strictly increases each cycle... Actually does time strictly increase? now = min end > previous now? At the point we compute now = min end of running, running tasks started at earlier times with positive duration, so end > start >= ... hmm, could now equal a previously processed time? Running tasks all started at time <= previous now, and were not completed before. If a task started at time s < now_prev with duration d > 0, end = s + d. Could end == now_prev? No, because completions at now_prev were all processed. New completions at now == now_prev could only come from tasks scheduled at now_prev, which end at now_prev + duration > now_prev. So now strictly increases. Good, no infinite loop.
+
+Wait, actually there's an edge: tasks scheduled at `now` after completions — those have end > now. And tasks already running have end > now_prev (processed). The min over running is > now_prev. Yes.
+
+Now, test the smoke test mentally — done above, matches.
+
+Let me test another scenario mentally: failure and retry. tasks: a (dur 1, fail_attempts=1, max_retries=1), max_workers=1. t=0: a starts attempt1, ends 1. attempt1: 1 <= 1 fail; 1 <= 1 max_retries → ready. t=1: process completion (a failed attempt 1, ready). schedule at 1: a attempt2, starts 1 ends 2. t=2: attempt2: 2 > 1 → success. attempts: [(a,1,0,1,failed),(a,2,1,2,success)], makespan 2, status success. Good.
+
+Permanent failure: a fail_attempts=1, max_retries=0, deps b. t=0 a attempt1 fail → 1 > 0 → permanent fail. b never ready → skipped. makespan 1. attempts: [(a,1,...failed)]. statuses: a failed, b skipped. Good.
+
+Priority tie: two tasks same priority, ids "b","a" → a first (lexicographic). min by (-pri, id) → ("a"). Good.
+
+Multiple workers selection order: with 2 workers and ready [x(pri 10), y(pri 5), z(pri 5)], workers pick x then whichever of y/z lex smaller. Sequential min matches "all idle workers choose in order" — the first worker picks best, second picks best remaining. Yes.
+
+Now, is there any scenario where a task is added to ready while it's already running? A task becomes ready on retry (after its attempt failed — it's not running then) or unlock (only once, when all deps succeeded — it's not running since it couldn't have started before all deps succeeded... wait, could a task be running while a dep succeeds? A task starts only when all deps succeeded (ready requires pending_deps==0). Deps succeed at some time; after that pending stays 0 and won't be decremented again... pending could reach 0 multiple times? No: each dep succeeds once (a task succeeds once — after success, no more attempts; and it's added to dependents' unlock only once). Actually careful: pending_deps[dep] decremented once per successful dep of dep. Each dep succeeds at most once (a task runs attempts until success or permanent fail; success added once). So ready.add(dep) happens at most once per task. And a task can't be both running and ready. Retry: added to ready only after its attempt completes (not running). Good.
+
+One more consideration: `min(ready, key=...)` inside loop with ready.remove — fine.
+
+Also note: the attempts record "start" — from tuple. Good.
+
+Now the final answer: single python code block with complete solution.py. Then FINAL.
+
+Let me also double check validation ordering requirements — any ScheduleError is fine regardless of which check triggers.
+
+Potential subtlety: `tasks` might contain a dict with `deps` key present but None? None is not a list → error. Good.
+
+Should `priority` allow float like 1.0? "整数" — reject. Bool check included.
+
+I think this is complete. Let me write it out.
+
+Also add a small module docstring maybe. Keep it clean.
+
+One more check on makespan type: int. durations int, starts ints. Good.
+
+Empty tasks → specs empty; Kahn trivially; simulation: ready empty; schedule no-op; running empty → break. attempts []; makespan max default 0; task_status {}. 
+
+Let me also think: is `default=0` in max() with generator — `max((...), default=0)` requires Python 3.4+. Fine.
+
+Write final code.

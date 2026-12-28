@@ -1,0 +1,13 @@
+{
+  "run_id": "C1",
+  "qid": "C1",
+  "category": "coding",
+  "setting": "default",
+  "status": "completed",
+  "error": "",
+  "api_calls": 2,
+  "code_turns": 1,
+  "latest_solution_syntax_ok": true,
+  "elapsed_seconds": 424.527,
+  "finished_at": "2026-12-28T02:09:51+00:00"
+}

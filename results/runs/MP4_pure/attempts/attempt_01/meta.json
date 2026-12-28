@@ -1,0 +1,13 @@
+{
+  "run_id": "MP4_pure",
+  "qid": "MP4",
+  "category": "math_physics",
+  "setting": "pure",
+  "status": "completed",
+  "error": "",
+  "api_calls": 1,
+  "code_turns": 0,
+  "latest_solution_syntax_ok": null,
+  "elapsed_seconds": 2297.986,
+  "finished_at": "2026-12-27T21:56:07+00:00"
+}

@@ -1,0 +1,45 @@
+{
+  "invalid_records": 14,
+  "malformed_json_lines": 4,
+  "services": {
+    "api": {
+      "count": 7,
+      "error_count": 1,
+      "error_rate": 0.1429,
+      "max_latency_ms": 150.5,
+      "mean_latency_ms": 97.9643,
+      "p50_latency_ms": 100,
+      "p95_latency_ms": 150.5
+    },
+    "auth": {
+      "count": 6,
+      "error_count": 5,
+      "error_rate": 0.8333,
+      "max_latency_ms": 200,
+      "mean_latency_ms": 65.8333,
+      "p50_latency_ms": 42.5,
+      "p95_latency_ms": 200
+    },
+    "billing": {
+      "count": 3,
+      "error_count": 2,
+      "error_rate": 0.6667,
+      "max_latency_ms": 65,
+      "mean_latency_ms": 48.3333,
+      "p50_latency_ms": 50,
+      "p95_latency_ms": 65
+    },
+    "search": {
+      "count": 6,
+      "error_count": 0,
+      "error_rate": 0.0,
+      "max_latency_ms": 115,
+      "mean_latency_ms": 80.8333,
+      "p50_latency_ms": 90,
+      "p95_latency_ms": 115
+    }
+  },
+  "top_service": "api",
+  "total_valid_records": 26,
+  "unique_events": 22
+}

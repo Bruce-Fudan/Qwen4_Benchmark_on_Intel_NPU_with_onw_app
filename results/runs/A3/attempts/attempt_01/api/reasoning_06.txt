@@ -1,0 +1,1 @@
+The star-args unpacking issue: show('list') passes 'list' as single string; need show(*('list',)). Let me fix.

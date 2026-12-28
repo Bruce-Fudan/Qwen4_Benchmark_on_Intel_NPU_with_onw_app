@@ -1,0 +1,5 @@
+We need to be careful — the chdir went one level up. The actual project dir is `.../sandbox`. So the test dir `_test` was removed inside sandbox? Let's check: we did `os.chdir('..')` then `shutil.rmtree('_test')` — that removed `../_test` which doesn't exist in parent; the sandbox `_test` still exists. We must remove `sandbox/_test` and `sandbox/__pycache__`.
+
+Wait, but the previous run created `_test` in the sandbox dir (since os.chdir('_test') happened from cwd = sandbox at the start... actually the first test block did `os.makedirs('_test'); os.chdir('_test')`. But each reply runs in a fresh process? The chdir persisted? Actually in the second test block we did `os.chdir('_test')` again and it worked, meaning cwd was sandbox (fresh process each time). So `_test` is inside sandbox. Then in the last block we chdir'd to `..` = parent of sandbox and removed `_test` there (nonexistent, ignore_errors=True). So need to clean up properly.
+
+Let me print the todo.py content from sandbox and clean up.

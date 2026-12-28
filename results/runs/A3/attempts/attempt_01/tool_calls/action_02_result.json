@@ -1,0 +1,7 @@
+{
+  "exit_code": 0,
+  "stdout": "# todo CLI\n\nRun from this directory:\n\n- `python todo.py add <text...>` — prints `added <id>`\n- `python todo.py list` — prints `empty` or lines `<id> [ ] <text>` / `<id> [x] <text>`\n- `python todo.py done <id>` — prints `done <id>`\n- `python todo.py remove <id>` — prints `removed <id>`\n\nState is stored in `tasks.json` in the current working directory.\n\n",
+  "stderr": "",
+  "timed_out": false,
+  "elapsed_seconds": 0.017
+}

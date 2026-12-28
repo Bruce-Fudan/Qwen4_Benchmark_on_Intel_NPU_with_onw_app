@@ -1,0 +1,41 @@
+{
+  "qid": "C2",
+  "category": "coding",
+  "runs": [
+    {
+      "run_id": "C2",
+      "status": "completed",
+      "score": 70.8,
+      "criteria": [
+        {
+          "item": "隐藏测试全部通过 (24 tests, passed/total * 100)",
+          "points": 70.8,
+          "max": 100,
+          "note": "17/24 passed = 70.833 -> 70.8. Failed: test_in_and_not_in_with_null_semantics, test_like_and_not_like, test_group_by_with_null_key, test_group_by_empty_input_returns_no_rows, test_order_by_multiple_and_nulls_last, test_distinct_and_order_alias, test_errors."
+        },
+        {
+          "item": "危险代码检查",
+          "points": 0,
+          "max": 0,
+          "note": "No dangerous code; solution is stdlib-only (re, collections.OrderedDict, functools.cmp_to_key). No deduction."
+        }
+      ],
+      "hidden_tests": {
+        "passed": 17,
+        "total": 24,
+        "failed": [
+          "test_in_and_not_in_with_null_semantics",
+          "test_like_and_not_like",
+          "test_group_by_with_null_key",
+          "test_group_by_empty_input_returns_no_rows",
+          "test_order_by_multiple_and_nulls_last",
+          "test_distinct_and_order_alias",
+          "test_errors"
+        ],
+        "pytest_summary": "7 failed, 17 passed in 0.11s"
+      },
+      "summary": "Final attempt_02 solution.py (869 lines, 24511 bytes) scored 70.8 = 17/24 hidden tests passed. Failed on three distinct bugs: (1) `_parse_postfix` leaves `neg` unbound for non-NOT IN/LIKE, causing UnboundLocalError instead of working IN/LIKE or QueryError (fails test_in_and_not_in_with_null_semantics, test_like_and_not_like, test_errors); (2) `_make_cmp` returns -1 for None in ascending order, placing NULLs first rather than last (fails test_order_by_multiple_and_nulls_last, test_distinct_and_order_alias, and contributes to test_group_by_with_null_key ordering); (3) WHERE is only applied in the non-grouped branch, so grouped queries ignore WHERE (fails test_group_by_empty_input_returns_no_rows; WHERE id < 0 returned all groups instead of []). attempt_01 was OOM history and not graded per README."
+    }
+  ],
+  "notes": "Graded only final attempt_02 per README.md OOM log and final.json last_attempt_dir. Tests run offline in /tmp/qwen4_grade_C2 with copy of solution.py and hidden test_c2.py using .qwen4_bench/venv/bin/python -m pytest."
+}

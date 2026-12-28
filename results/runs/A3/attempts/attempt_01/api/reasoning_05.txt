@@ -1,0 +1,3 @@
+Now test. Write a test script in-process using importlib and chdir to a temp dir inside cwd... Actually tests run in cwd; I need to be careful not to leave stray files. Let me create a subdirectory for testing? The instructions say only operate within cwd. Creating a subdir `./_test` is fine.
+
+Let me write a test harness.

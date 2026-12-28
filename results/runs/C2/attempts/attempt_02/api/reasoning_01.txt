@@ -1,0 +1,2396 @@
+We need to implement a mini SQL engine in Python 3, standard library only, single file solution.py.
+
+Let me design carefully.
+
+## Grammar
+
+```
+SELECT [DISTINCT] select_list
+FROM table
+[WHERE predicate]
+[GROUP BY col, ...]
+[HAVING predicate]
+[ORDER BY expr [ASC|DESC], ...]
+[LIMIT nonneg_int [OFFSET nonneg_int]]
+[;]
+```
+
+Note: The order in the prompt is WHERE, GROUP BY, HAVING, ORDER BY, LIMIT. That's the standard order. Let's parse clauses in fixed order: SELECT, FROM, optional WHERE, optional GROUP BY, optional HAVING, optional ORDER BY, optional LIMIT, optional semicolon. Anything else → QueryError.
+
+## Lexer
+
+Tokens: identifiers (and keywords), numbers (int/float), strings, operators: `(`, `)`, `,`, `*`, `+`, `-`, `/`, `=`, `!=`, `<>`, `<`, `<=`, `>`, `>=`, `;`. Also `.`? Not needed — single table, column names are simple. No qualified names like `t.col`? The spec doesn't mention qualified names. Keep it simple: identifiers can contain letters, digits, underscore; start with letter or underscore. Keywords case-insensitive: SELECT, DISTINCT, FROM, WHERE, GROUP, BY, HAVING, ORDER, ASC, DESC, LIMIT, OFFSET, AND, OR, NOT, IN, LIKE, IS, NULL, AS. Keywords recognized case-insensitively; identifiers case-sensitive. A word that matches a keyword (case-insensitive) should be treated as keyword token even if used as identifier? Standard approach: treat keyword tokens separately; identifiers that are keywords not allowed as identifiers. That's fine.
+
+Numbers: integer and float literals. Float like `1.5`, maybe `.5`? Keep it standard: digits with optional `.` and digits, at least one digit. Also exponent? Not required; skip to keep simple, or support? Spec says literals: integer, float. I'll support optional exponent for robustness... Actually keep simple: `[0-9]+(\.[0-9]+)?` and optional `e` exponent? I'll include basic float support with exponent maybe not. Keep simple: digits, optional dot digits. Hmm, `1.` or `.5`? Not necessary. Let's just do `\d+(\.\d+)?`.
+
+Strings: single quotes, `''` escape for embedded single quote.
+
+## AST
+
+Expressions:
+- Literal(value)
+- Column(name)
+- AggCall(func, arg) where arg is '*' or column name
+- UnaryOp(op, expr)
+- BinOp(op, left, right)
+- Comparison: part of predicate AST.
+
+Predicates:
+- Compare(op, left, right) — comparison ops including =, !=, <>, <, <=, >, >=
+- IsNull(expr, negated) — IS NULL / IS NOT NULL
+- In(expr, list, negated)
+- Like(expr, pattern, negated)
+- And(a, b), Or(a, b), Not(a)
+
+Three-valued logic: evaluation of predicate returns True/False/None (NULL). WHERE/HAVING keep only True.
+
+## Evaluation model
+
+Value domain: Python values: int, float, str, None, bool? Booleans shouldn't appear as data. Arithmetic excludes bool. Comparisons of bool? If data contains bool, treat as error? Spec says values usually int/float/str/None. We can treat bool as... let's just treat bool as invalid type for arithmetic/comparison? Simplest: treat True/False as errors in arithmetic ("算术只接受数值（int/float，不含 bool）" — explicitly excludes bool for arithmetic). For comparison, spec doesn't mention bool. We could treat bool as error too, or as int. I'll raise QueryError for bool in comparisons too? Hmm, safer to raise QueryError for bool in arithmetic; for comparisons, mixing bool with numbers — spec says `< <= > >=` across different types raise. bool is not a standard type here; I'll just treat bool as its own type and raising on comparison with others... Simpler: treat bool as invalid wherever a value of int/float/str is expected (arithmetic, comparison, sort). That avoids weirdness. Actually `COUNT` etc. don't involve bool. Data values could theoretically be bool. I'll write helper `is_number(v)` = isinstance(v, (int, float)) and not isinstance(v, bool). For comparisons between numbers and strings → error for ordering ops; equality across types → False/True (different types: `=` false, `!=` true) — including bool vs int? Edge case; ignore, treat bool via its own type name. I'll define type categories: number (int/float non-bool), string, other (anything else including None handled separately). For ordering comparisons, if both numbers → compare; both strings → compare; else QueryError. For equality: if types differ (number vs string vs other) → not equal; `!=` true. bool would be "other" type and equal to itself if same value? True == True. Fine, not important.
+
+Evaluation contexts:
+
+Two query kinds:
+- Non-aggregate query (no GROUP BY, no aggregates, no HAVING): evaluate predicate per row; select exprs per row; ORDER BY per row.
+- Grouped query: group rows, evaluate per group.
+
+Determining grouped: has GROUP BY, or HAVING, or any aggregate in SELECT/HAVING/ORDER BY.
+
+Wait — careful: what about a non-grouped query with aggregates in select? "无 GROUP BY 的分组查询把所有行当作一个组". E.g., `SELECT COUNT(*) FROM t` is a grouped query (aggregate in select). If table empty, produces one row with count 0. So if any aggregate appears anywhere (SELECT/HAVING/ORDER BY) or GROUP BY present → grouped query.
+
+In grouped queries, non-aggregate column references in SELECT/HAVING/ORDER BY must be in GROUP BY columns. Note: what about WHERE in grouped query? WHERE can't contain aggregates; WHERE is evaluated per row before grouping. In grouped query with GROUP BY, can WHERE reference non-group columns? Yes—WHERE is applied to raw rows before grouping. E.g. `SELECT dept, COUNT(*) FROM t WHERE x > 5 GROUP BY dept`. That's fine.
+
+But careful: in grouped query, SELECT must only contain group columns or aggregates. What about a grouped query where the aggregate query has no GROUP BY: `SELECT COUNT(*), ...` — select must contain only aggregates? Non-aggregate column references must be in GROUP BY (which is empty), so any bare column → QueryError. Yes per spec: "所有不在聚合函数内的列引用都必须是 GROUP BY 的列".
+
+Output column naming for select items:
+- With AS alias → alias.
+- Column expression (plain column name) → column name. What about a plain column with no alias — output name is the column name. 
+- Aggregate expression → `FUNC(arg)`: e.g. `COUNT(*)`, `SUM(salary)`. Default output name uppercase function name. For COUNT(*), arg is `*`. For aggregate with arg column: `SUM(x)`. So name = f"{func}({arg})" where func uppercase. What about nested? Not allowed.
+- Other expressions (arithmetic, literals?) must have AS alias. What about a literal like `SELECT 1 FROM t`? Spec says "其他表达式（如 salary + 10）必须用 AS alias". A literal — is it "列名表达式"? It says "列名表达式的输出名就是列名；聚合表达式的默认输出名...；其他表达式必须用 AS alias". A literal is not a column name, so needs alias? Hmm. Literal has no natural name. So `SELECT 1 FROM t` → QueryError. I think that's the intended behavior: only column expressions get auto names. Literal needs alias. Let's implement: output name determined by top-level expression node type: Column → name; Agg → FUNC(ARG); else require alias.
+
+Duplicate output names → QueryError.
+
+DISTINCT: dedupe on tuple of all output values, preserving first occurrence.
+
+SELECT *: output columns are union of keys across all rows in order of first appearance. Missing keys → None. Empty table → []. Note: for `SELECT *`, output rows are dicts with all columns. Order of keys: scan rows in order, add keys as first seen. 
+
+Implementation: collect key order from all rows (after WHERE? yes, SELECT * applies to filtered rows presumably; empty result → []). Hmm — if WHERE filters everything out, is result []? "空表 SELECT * 返回 []" — for filtered-empty, presumably also []. But wait, if rows is empty we can't know column order... The input table might have rows but all filtered out. Then column order unknown. What to return? Probably [] — but could also be column order from the whole table. Ambiguous. Let's think: "SELECT * 的输出列顺序为所有行中键首次出现的顺序" — "所有行" = all rows in (filtered?) table. If the table is non-empty but filtered to empty, do we use the table's key order or return []? I'd compute column order from the source table rows (all rows in tables[name]) — hmm but "所有行" likely means result rows. If result rows empty, return []. Let me consider: it's simpler and more consistent to compute from the post-SELECT rows... but that requires materializing. Alternative: compute key order from source table rows (the FROM table). Then SELECT * after WHERE returns rows with all columns, and if no rows pass → []. Which is right? "空表 SELECT * 返回 []" only says empty table. For filtered to empty, using source-table column order gives consistent schema with [] result. I think using the source table's key order is the better interpretation: "所有行中键首次出现的顺序" — the rows of the table. If table empty → no keys → but empty result anyway [].
+
+Hmm, but if we compute from source rows, then `SELECT * FROM t WHERE false` returns [] (schema known but no rows) — fine either way since result is empty list. The difference only matters for column presence when... result is empty either way! Because if zero rows pass, output is []. So both interpretations agree on output: []. Great, no difference. So compute key order from source rows and output filtered rows as dicts with all columns.
+
+Wait, one more subtlety: does WHERE apply before SELECT *? Yes obviously.
+
+ORDER BY semantics:
+
+- Multiple keys, each ASC/DESC.
+- Sort expression can be: SELECT output alias (alias takes priority), column/expression (non-grouped), or aggregate expression (grouped).
+- In grouped query, non-alias ORDER BY expression: non-aggregate columns must be in GROUP BY.
+- With DISTINCT: ORDER BY can only reference output aliases/output column names, else QueryError.
+- NULL sorts last in both ASC and DESC.
+- Mixed types in sort → QueryError. Hmm, "混合类型抛 QueryError" — comparing number with string during sort → error. What about comparing None with values? NULL goes last regardless. Comparing two different non-null types → QueryError.
+
+How to resolve an ORDER BY expression to a value:
+1. If it's a simple identifier (Column) that matches an output alias → use that output column. "别名优先" — if expression is a column name that matches an output alias, use the alias value. Also "只能引用输出别名/输出列名" for DISTINCT. For non-DISTINCT: expression could be a column of the table, or an arbitrary expression.
+
+Resolution strategy: parse ORDER BY expression into AST. Then:
+- If the top-level AST node is Column(name):
+  - If name matches an output alias (or output column name?) → use that. Hmm: "排序表达式可以是 SELECT 输出别名（别名优先）、列/表达式（非分组查询）、或聚合表达式（分组查询）".
+  
+  "别名优先" means: if the name matches an output alias, prefer it over a table column with same name? So: if name in output names → use output value (alias or auto-named column). Else if non-grouped and name is a valid column reference (column in table? or any expression allowed — in non-grouped, column just needs to exist in table rows; missing → None) → evaluate per row. Else (grouped) → must be in GROUP BY.
+
+  For DISTINCT: name must be output alias/output column name.
+
+- If AST node is an expression (e.g., `salary + 10`, or aggregate): evaluate per row (non-grouped) or per group (grouped, aggregates allowed; non-aggregate cols must be in group by). In grouped query, can ORDER BY contain a plain expression like `x + 1` where x is grouped? Yes if x in GROUP BY. Can it contain literal? Literal in ORDER BY — evaluate per row; in grouped query, a literal with no columns... is it allowed? Literal has no group dependency, so fine — but what value? All rows in group give same. Evaluate with row = first row of group? Or evaluate per-row then all same. I'll evaluate using group's representative row (first row) for non-aggregate parts... but wait, in grouped query non-aggregate columns must be in GROUP BY, so evaluating with first row gives group key value. Literals evaluate same. OK.
+
+Actually simpler: for ORDER BY value computation:
+
+Non-grouped query: for each result row, we also keep the source row (and maybe evaluate ORDER BY expression against source row). Approach: build for each output row a parallel "sort context": either the source row (non-grouped) or the group (grouped query with list of rows) plus aggregates.
+
+Let me structure evaluation:
+
+Phase 1: parse & plan.
+- Parse query → AST.
+- Validate: SELECT list, FROM table exists, WHERE, GROUP BY columns (must be column names; also must exist in table? "未知表/非法聚合" errors. Unknown column — spec doesn't explicitly say unknown column is error, but rows missing columns are treated as None. So referencing unknown column = value None for all rows? Hmm. "某行缺失的列视为 None" — so unknown columns in table are just None. Should `SELECT nosuch FROM t` error? Not specified as error; treat as None. I'll allow unknown columns (evaluate to None), since spec explicitly defines missing column = None. But GROUP BY unknown column? Also allowed then, all NULL group. Fine, treat uniformly.
+
+Phase 2: execution.
+
+Let me define row evaluation with environment:
+
+For non-grouped:
+- rows = tables[name] (list of dicts).
+- Filtered rows: those where eval(predicate, row) is True.
+- For each filtered row: compute select outputs: for each select item: (name, value). Also compute order values: for each order key: value = eval order expr against row.
+- DISTINCT: dedupe on tuple of output values.
+- Sort by sort keys: sort with NULL last; compare per key with ASC/DESC; stable sort. Use Python sort with key function? Problem: NULL last in both directions, and DESC reverses only non-null order. Standard trick: sort by tuple (is_null_flag, value) with NULL last; for DESC, negate... can't negate strings. Use functools.cmp_to_key with custom comparator. That's cleanest.
+
+Comparator for sort keys: for each key (value, desc): 
+- if both None → equal.
+- if one None → None goes last regardless of direction → so if a is None and b is not → -1 (a first); if b None → +1. Then apply desc? No — NULL last in both directions means None placement doesn't flip. So handle None first outside of direction flip; then for non-null pair, compare; if desc, flip.
+
+But careful: comparator must be consistent. Compare values: both numbers → numeric compare (int/float fine). Both strings → lex. Mixed → QueryError. But comparator raising exception inside sort — fine, it propagates. However, if the table has mixed types, sort will raise. Note: QueryError raised from cmp_to_key comparator propagates out of sorted(). Good.
+
+Wait — but "混合类型抛 QueryError" — if values are e.g. [1, 'a'], comparing raises. But what if sorted order never compares them? Python's Timsort may not compare all pairs. Edge case; ignore.
+
+- LIMIT/OFFSET: apply after sorting: result[offset:offset+limit]. Note LIMIT n with OFFSET m. LIMIT 0 → [].
+
+For grouped:
+- Compute groups: if GROUP BY: group rows by tuple of group column values (each value possibly None; treat None as its own key; note dict keys need hashable — values are int/float/str/None, hashable. But float NaN? ignore). Group key equality: tuple equality — 1 == 1.0 same? In Python, hash(1)==hash(1.0) and 1==1.0, so they'd group together. Spec doesn't care. Group order: order of first appearance of group key (insertion order dict).
+- If no GROUP BY: one group with all rows (even empty table → one empty group).
+- For each group: compute aggregates. Aggregates referenced in select/having/order need computing. For each group, for each distinct aggregate call (identify by (func, arg) — note COUNT(*) vs COUNT(col) differ; same (func,arg) can be reused), compute value from group rows.
+- Evaluate select items per group: Column → must be in group columns (else QueryError — determined at planning); value = first row's column value (or None if empty group — NULL group key... if group key is from empty group? For no-GROUP-BY grouped query with empty table, group key columns aren't allowed in select unless in GROUP BY which is empty, so no columns. Fine.) Literal → value. Agg → computed. Arithmetic → evaluate with representative row (first row of group; if empty group, None row → columns None).
+- HAVING per group: eval with env (group rows for aggregates, representative row for columns).
+- Output rows similarly.
+- ORDER BY: for grouped query, order expr: Column → if in output aliases → alias value; else must be group column → group value. Aggregate → computed per group. Other expressions → evaluate per group with representative row (columns must be group columns).
+- DISTINCT dedupe, then sort, then limit. Order per spec: DISTINCT then ORDER BY ("基于所有输出列的元组去重，保留首次出现的顺序（之后再做 ORDER BY）"). Yes dedupe first, then sort.
+
+Planning checks:
+
+Aggregate usage validation:
+- Aggregate function names: COUNT, SUM, AVG, MIN, MAX. Unknown function → QueryError ("非法聚合"). Aggregate arg: `*` only for COUNT; or single column name. Others: SUM/AVG/MIN/MAX with `*` → error; COUNT with expression arg → error; nested aggregates → error; aggregate inside aggregate → error.
+- WHERE cannot contain aggregates → error if any.
+- Can aggregates appear in GROUP BY? GROUP BY only accepts column names. So aggregate in GROUP BY → syntax error (parse col list only identifiers).
+- Literals in GROUP BY? "GROUP BY 只接受列名列表" → only identifiers.
+
+Grouped query determination: has_group_by or has_having or any aggregate in (select, having, order_by). 
+
+Grouped query column rule: in SELECT/HAVING/ORDER BY, every Column not inside Agg must be in group_by columns (set of names). Also ORDER BY alias resolution first.
+
+Hmm wait, one more: in non-grouped query, is `SELECT x + 1` allowed without alias? No — must have alias. What about `SELECT COUNT(*) + 1`? Expression containing aggregate, top-level not Column/Agg → needs alias. And is it "aggregate expression"? The default name rule applies to aggregate function calls. `COUNT(*) + 1` is BinOp → needs alias. Also it's an aggregate-containing expr → grouped query. In grouped query, evaluating BinOp with aggregate inside: evaluate subexpressions with env that handles aggregates (via group rows) and columns (must be group cols... but `COUNT(*) + 1` has no columns). For column inside expression in grouped query: must be in group by. Evaluate with representative row.
+
+Evaluation environment design:
+
+I'll implement an evaluator with a context object:
+
+```python
+class Ctx:
+    row: dict | None  # representative row (for columns), may be None for empty group
+    group_rows: list[dict] | None  # if grouped
+    aggregates: dict[(func, arg), value]  # precomputed for current group
+```
+
+eval_expr(expr, ctx):
+- Literal → value
+- Column → row.get(name) if row is not None else None. Hmm, empty group: columns must be group cols; for empty group (no GROUP BY, empty table), no columns allowed in select. If group by columns and empty table → no groups at all. So representative row None only when group empty (no-GROUP-BY on empty table), and columns can't appear. Return None anyway.
+- Agg → look up precomputed aggregates[(func, arg)]; but wait, aggregates are per group; precompute all aggregates appearing in the query for the group before evaluating select/having/order. Also aggregates inside ORDER BY: precompute too.
+- Unary/BinOp → evaluate operands; arithmetic with None propagation; type checks.
+- Predicate eval returns True/False/None.
+
+For non-grouped query: ctx has row, group_rows = the row itself (for any aggregate — but aggregates only in grouped queries... actually if aggregate appears anywhere, query becomes grouped. So non-grouped has no aggregates at all). group_rows None.
+
+Arithmetic: `+ - * /`. Operands numeric or None. None → None result. Non-numeric (str, bool, other) → QueryError. Division by zero → QueryError (also division where divisor is None → None result; divisor 0 (int or float) → QueryError). Result type: normal Python arithmetic. Note: int/float mixing fine. `True` excluded from numeric per spec.
+
+Wait — should arithmetic accept bool? "算术只接受数值（int/float，不含 bool）" → bool → QueryError.
+
+Comparison eval: 
+- Both None? Comparison with NULL → NULL (unknown). If either operand is None → result None (for =, !=, <, etc.). Spec: "与 NULL 的比较...产生 NULL". Yes.
+- = / !=: if both numbers → numeric compare (1 == 1.0 → True). Different types (number vs string vs bool/other) → = False, != True. Same type strings → lex compare.
+- < <= > >=: both numbers → ok; both strings → ok; else QueryError.
+
+Type categories for comparison: number (int/float not bool), string, other (bool, etc.). For ordering ops: number vs number ok, string vs string ok, else QueryError.
+
+Equality across types: "对不同非 NULL 类型视为不相等". So number 1 vs string "1" → not equal; 1 vs True? bool vs number — different types → not equal. I'll categorize bool as "other". Actually simpler: treat bool as invalid... nah, categorize as other.
+
+IN: expr IN (list). Evaluate expr → v. If v is None → NULL (unknown) — but careful: if any list element is None and comparison with some element... Three-valued IN semantics: SQL standard: v IN (a,b,c) is OR of comparisons. For `=`: if v matches non-null element → TRUE; else if any element is None (and no TRUE) → UNKNOWN; else FALSE. NOT IN → negation. Spec says "NULL IN ... 产生 NULL" — v NULL → NULL. Let me implement SQL three-valued: result = OR over elements of compare(v, e, '=') with three-valued logic: TRUE if any TRUE; else NULL if any NULL; else FALSE. NOT IN → NOT.
+
+But wait: comparisons with different types are not equal (not error for =). So IN across mixed types fine.
+
+LIKE: expr must be string or None. Pattern string. If expr None → NULL. If pattern not string → QueryError? "LIKE 非字符串抛 QueryError" — pattern non-string → error. Expr non-string → error ("LIKE 非字符串" could mean either; both should error). NOT LIKE → negation (NULL stays NULL). Pattern matching: `%` any sequence, `_` any single char, other literal, case-sensitive. Implement via DP or recursive; convert to regex? Using re module: escape everything, then % → .*, _ → ., fullmatch. String may contain anything; re handles. Use re.fullmatch with re.escape per char. Build pattern: for each char: '%' → '.*', '_' → '.', else re.escape(char). Careful with DOTALL — `.` doesn't match newline; use re.fullmatch with re.DOTALL or use '.*' with re.S flag. Use re.DOTALL.
+
+Is NULL / IS NOT NULL: expr is None → True; else False. (No type constraints.)
+
+AND/OR/NOT three-valued:
+- AND: FALSE if any FALSE; else NULL if any NULL; else TRUE.
+- OR: TRUE if any TRUE; else NULL if any NULL; else FALSE.
+- NOT: True→False, False→True, None→None.
+
+Predicate evaluation returns one of True/False/None. WHERE/HAVING keep only True.
+
+Now parse details.
+
+Tokenizer: produce tokens with type: NAME (identifier), KW (keyword), NUM, STR, OP. Keywords list: SELECT DISTINCT FROM WHERE GROUP BY HAVING ORDER ASC DESC LIMIT OFFSET AND OR NOT IN LIKE IS NULL AS. Also maybe "OFFSET" is keyword. Identifiers: letters/underscore/digits after first char. Should identifiers allow unicode? Keep [A-Za-z_][A-Za-z0-9_]*.
+
+Note ambiguity: keyword matching is case-insensitive, so a word "select" is KW; identifier "Select" also KW. Column named "Order"? Would be parsed as keyword → syntax error. Acceptable.
+
+Numbers: also need to handle `1.5`. Tokenize number: digits, optional . digits. If something like `1.` — error? Tokenizer: scan digits; if '.' and next is digit → consume and digits. Result int or float. What about `123abc`? After number, next token would be NAME 'abc' → syntax error eventually.
+
+Strings: `'...'` with `''` escape. Unterminated → QueryError.
+
+Operators: two-char first: `<=`, `>=`, `<>`, `!=`. Then `= < > + - * / ( ) , ;`. Also maybe `.`? Not needed. Unknown char → QueryError.
+
+Parser (recursive descent):
+
+```
+parse_query:
+  expect KW select
+  optional KW distinct (as part of select parsing? "SELECT [DISTINCT] select_list")
+  parse select list: items separated by ','
+    each item: if next token is OP '*' → special StarItem (only allowed alone)
+    else expr, optional [AS alias] or implicit alias? Standard SQL allows `expr alias` without AS, but spec only says `[AS alias]`. Only support AS. So after expr, if next is NAME (not AS...) — hmm, if someone writes `SELECT a b` — error. Strict: require AS keyword for alias. But note: after parsing expr, next token could be NAME if expr was column and alias without AS — that would be error. OK strict.
+  expect KW from
+  expect NAME table
+  optional WHERE pred
+  optional GROUP BY name-list
+  optional HAVING pred
+  optional ORDER BY order-list (expr [ASC|DESC])
+  optional LIMIT NUM [OFFSET NUM]
+  optional ';'
+  then must be end; if ';' present, end. "分号后还有内容或任何多余 token 都抛 QueryError".
+```
+
+Select list: parse first item; if it's `*`, then it must be the only item (if followed by `,` → error; also `SELECT *, x` error). Actually "必须单独出现，不能和别的选择项并列" — so if first item is `*` and there's a comma → QueryError. Also `SELECT *` where * parsed as select item.
+
+Expression grammar (precedence):
+```
+expr := term (('+','-') term)*
+term := factor (('*','/') factor)*
+factor := ('+'|'-') factor | primary
+primary := NUM | STR | NULL | NAME (column or agg call or ...) | '(' expr ')'
+```
+
+Function call detection: NAME followed by '(' → could be function (COUNT, SUM, AVG, MIN, MAX) or unknown function → QueryError ("非法聚合"? or syntax error). Parse: func name, '(', arg, ')'. Arg: '*' or NAME (column) or... `*` token. Validate func in AGG_FUNCS else QueryError. Arg rules: COUNT → '*' or column name; others → column name only. Nested agg → the arg would be NAME followed by '(' → error (parse arg as column name only, so `SUM(x)` fine, `SUM(COUNT(*))` → arg token is NAME '(' → syntax error → QueryError). Since we raise QueryError for all errors, fine.
+
+Wait, in primary, when we see NAME: could be column, or `NULL`? NULL is keyword token. Could be function call. Parse NAME; if next token is '(' → must be agg function. Else Column.
+
+Also primary NAME for function: `COUNT(*)`: '(' OP '*' ')' — handle '*'.
+
+Predicates:
+```
+pred := or_expr
+or_expr := and_expr (OR and_expr)*
+and_expr := not_expr (AND not_expr)*
+not_expr := NOT not_expr | simple
+simple := '(' pred ')' | comparison-chain? 
+```
+
+Careful: `(` could start a parenthesized predicate or a parenthesized expression (in comparison operands). In simple: if next token is '(' — ambiguous: could be parenthesized boolean OR expression operand. Standard approach: simple_pred := predicate_primary [comp_op predicate_primary | IS ... | IN ... | LIKE ...]. Hmm.
+
+Let me define:
+
+```
+pred := or_expr
+or_expr := and_expr ('OR' and_expr)*
+and_expr := unary ('AND' unary)*   -- unary := 'NOT' unary | atom
+atom := '(' pred ')' | primary_pred
+primary_pred := value_expr [ postfix ]
+postfix := 
+    comp_op value_expr → Compare
+  | IS ['NOT'] NULL → IsNull
+  | [NOT] IN '(' expr,... ')' → In
+  | [NOT] LIKE value_expr → Like   -- hmm NOT applies
+  | nothing → treat as boolean expr? 
+```
+
+Problem: `NOT` handling. `NOT x > 1`? Standard SQL: NOT applies to predicate. `NOT (a AND b)`. Also `NOT x IN (...)`, `NOT x LIKE ...`. Let me handle NOT at the and_expr level: `and_expr := 'NOT' and_expr | atom`. And atom handles parenthesized pred or comparison. But then `NOT` before comparison without parens: `NOT x = 1` → parsed as NOT applied to atom `x = 1`. OK that works since NOT and_expr consumes... wait `'NOT' and_expr` — and_expr → atom → comparison. Fine.
+
+But atom := '(' pred ')' — issue: in `simple` context, '(' might begin an expression operand, e.g. `(a + b) * c > 1` — but that's at atom level start. If we parse atom as '(' pred ')' when we see '(', then `(a+b)*c > 1` fails because after '(' we parse pred `a+b`? No—pred would parse `a+b` as... predicate parsing expects comparison after expression; `a + b * c > 1` — inside parens we'd parse or_expr → ... → atom → value_expr `a`, then see `+`... atom's value_expr parse: we parse a full arithmetic expression? Let me restructure: atom for comparison: parse full value expression first, then check for postfix operators. But '(' ambiguity: `(a) AND b` vs `(a + b) * c > 1`. 
+
+Standard SQL parsing: predicate := ... The cleanest: in atom, if token is '(': try to parse parenthesized predicate? But `(a+b)*c>1` — parenthesized predicate would fail at ')' expecting AND/OR/close... we can't backtrack easily... Actually we CAN backtrack: token list is fixed; just save position and try alternatives. Since parser is over a token list, backtracking is trivial (try parse, on failure restore index and try other route). Let's implement with backtracking:
+
+atom:
+  if token == '(':
+     save; try '(' pred ')' → return; restore
+     then parse expression-based: '(' expr ')' handled by expression parser anyway. So fall through to comparison parsing: parse value_expr, then postfix.
+  
+Wait but value_expr parser's primary handles '(' expr ')' already. So in atom: if '(', first try parenthesized predicate (with backtracking); if fails, parse value_expr then postfix. But there's subtlety: `(a) = 1`? Try parenthesized pred: '(' pred ')' → pred parses `a` → atom → value_expr `a`, then postfix: next token is ')' → no postfix → atom returns Column(a). Then pred → or_expr → and_expr → no AND/OR → ')' → close paren OK → then we return `(a)` as predicate, but next token is '=' → leftover → error. Hmm, `(a) = 1` would fail. Alternative order: try value_expr+postfix first? `(a AND b) OR c` — value_expr parses `(a` ... primary '(' expr ')' → expr `a`, then expects ')' but sees AND → fail → backtrack → try parenthesized pred. So: try expression-first, fallback to parenthesized predicate. `(a) = 1`: expr-first: primary '(' expr ')' → a, close, postfix '= 1' → Compare. Works. `(a AND b) OR c`: expr-first: '(' expr → a, then expect ')' see AND → fail → backtrack → parenthesized pred. Works. 
+
+But there's a case `(a) AND b`: expr-first: '(' a ')' → value_expr a; postfix: next is AND → no postfix → atom returns a; then and_expr sees AND → continue. Works. And `((a)) = 1` fine.
+
+What about `(a + 1)` used as predicate (boolean expression that's just arithmetic)? Not valid SQL predicate; error eventually (atom returns arithmetic expr as predicate → type error at eval "predicate must be boolean"?). Let's make predicate evaluation require boolean result: comparing etc. produce bool/None. If atom yields non-predicate (arithmetic expr) → raise QueryError at eval or parse. I'll mark: predicates evaluated must be of predicate type; simplest: in eval_pred, if node type is not predicate node → QueryError. But `(a AND b)` via parenthesized pred gives And node. Via expr-first... can't happen since AND isn't valid in arithmetic expr parse. Only weird cases like `(a)` alone as predicate → arithmetic node → QueryError at eval. Good.
+
+Comparison chains like `1 < 2 < 3`? After Compare, leftover token → error. Fine.
+
+Postfix operators after value_expr:
+- comp op (= != <> < <= > >=) → Compare(op, left, right value_expr)
+- IS [NOT] NULL → IsNull(left, negated). Note: IS NULL applies to expression, left already parsed.
+- [NOT] IN '(' expr (',' expr)* ')' — but NOT could also be prefix... `x NOT IN (...)`. Handle: if next token is NOT and the token after is IN → consume NOT, negated. (NOT before expression handled at and_expr level.)
+- [NOT] LIKE value_expr — similar NOT handling.
+
+Also careful: `x NOT IN` vs `NOT x IN`. Both supported.
+
+ORDER BY expr: value_expr or aggregate, optional ASC/DESC. Note ORDER BY expr could be alias name → just column parse then resolve.
+
+Also ORDER BY could contain `*`? No.
+
+LIMIT: NUM must be non-negative integer token. Tokenizer NUM could be float → error if not int. "n,m 为非负整数" — integer literal. If float token → QueryError. Also negative → '-' not accepted → syntax error.
+
+Now the planner:
+
+```
+plan(query, tables):
+  validate table exists → else QueryError.
+  rows = tables[table]
+  determine grouped.
+  validate select list, where (no aggregates), group by (names), having, order by, limit/offset.
+  determine aliases and check duplicates.
+  For grouped: collect columns used in select/having/order (not in agg) → must be in group cols.
+```
+
+Also validate aggregates: func names, args, no nesting, not in WHERE. Also aggregates in ORDER BY allowed only in grouped query — but presence of aggregate in ORDER BY makes it grouped anyway.
+
+Also: is `SELECT *` allowed with aggregates? `SELECT *, COUNT(*)` — * must be alone → error. `SELECT * FROM t` where t has... no aggregates → non-grouped. Fine. `SELECT *` in grouped query? If query has GROUP BY + SELECT * → * outputs raw columns but grouped query requires select columns in group by... SELECT * expands to columns not necessarily in group by → QueryError. How to handle: for grouped query, SELECT * → error? Spec doesn't say explicitly. Hmm. `SELECT *` with GROUP BY — the * expands to all columns; those not in GROUP BY violate the rule → QueryError. But wait, at planning we don't know column set until we look at rows? We do know rows. But if empty table, keys unknown. Safer: SELECT * in grouped query → QueryError immediately (since group columns can't cover all columns unless group by lists all... still ambiguous with empty table). Hmm, but is it necessarily error? If GROUP BY covers... no wait — SELECT * semantics output all columns per row; in grouped query, output rows are per group; column values would be ambiguous. Spec: "分组查询中，SELECT/HAVING/ORDER BY 里所有不在聚合函数内的列引用都必须是 GROUP BY 的列" — SELECT * implicitly references all columns; so must all be in GROUP BY. With unknown/empty table can't verify → I'll raise QueryError for SELECT * in grouped query. Reasonable.
+
+DISTINCT + aggregates: `SELECT DISTINCT COUNT(*) ...` fine.
+
+Now execution details.
+
+Non-grouped execution:
+
+```
+result_rows = []  # list of (out_dict, sort_values_tuple)
+for row in rows:
+    if where and not eval_pred(where, ctx(row))[0]: continue
+    compute outputs: list[(name, value)]
+    compute sort keys: for each order key expr → value (evaluate expr in ctx(row))
+```
+
+But ORDER BY in non-grouped query: expr can be column/expression evaluated against row. Alias priority: if expr is Column(name) and name matches an output name (alias or auto column name) → use output value. Spec says "SELECT 输出别名（别名优先）" — so alias match preferred; also output column names? For non-DISTINCT it says alias. For DISTINCT: "ORDER BY 只能引用输出别名/输出列名". For non-distinct, a column name that's not an alias but is an output column — e.g., `SELECT x FROM t ORDER BY x` — x is both output column and table column; same value anyway. `SELECT x AS y FROM t ORDER BY x` — x is table column; order by table x — same rows, same value. Fine either way. I'll resolve: if Column name in output_names → use output value; else table/expression evaluation.
+
+Hmm wait, there's subtlety: "别名优先" implies if alias equals a column name, use alias's value (which might differ if... alias of same expr — same). Only differs if two different outputs... whatever, alias priority = check output names first.
+
+DISTINCT check for ORDER BY: if distinct and order expr is not Column matching output name → QueryError. Note: ORDER BY expression could be complex expr like `x+1 ORDER BY x+1` with DISTINCT — not allowed (must reference output alias/column name). If order expr is Column in output names → allowed. If order expr is Column not in outputs → error. If order expr is any other node → error.
+
+Sort stability: Python sort is stable. Use cmp_to_key with comparator combining all keys.
+
+Sort comparator:
+```
+def make_cmp(keyspecs):  # keyspecs: list of (values_index, desc)
+  def cmp(a, b):  # a,b are sort value tuples
+     for i, desc in keyspecs:
+        va, vb = a[i], b[i]
+        # None last always
+        if va is None and vb is None: continue
+        if va is None: return -1  # a first
+        if vb is None: return 1
+        c = compare_values(va, vb)  # raises on mixed types
+        if c == 0: continue
+        return -c if desc else c
+     return 0
+```
+
+compare_values for sort: numbers vs numbers ok; strings vs strings ok; else QueryError. (bool? treat via same categories; fine.)
+
+Note: comparator raising QueryError — fine.
+
+Grouped execution:
+
+```
+groups: OrderedDict[tuple, list[row]]  # if group_by: key = tuple(row.get(c) for c in group_cols)
+else: single group: key=None, rows=all
+```
+
+Wait — group key hashable: values could be... int/float/str/None per spec. If values are unhashable (list?) — not per spec. But what if a value is of unhashable type like dict? Not per spec. Fine.
+
+Edge: grouping by column where values 1 and 1.0 and True — whatever.
+
+For each group:
+- representative row = group[0] if group else None.
+- Precompute aggregates: for each agg call (func, arg) appearing in query (select/having/order): compute over group rows.
+  - COUNT(*): len(group)
+  - COUNT(col): count non-None
+  - SUM/AVG/MIN/MAX(col): values non-None; SUM sum (numeric check! If any value non-numeric → QueryError "类型错误"? Spec: SUM of strings — type error presumably. Yes: arithmetic accepts only numbers; SUM should raise QueryError on non-numeric. AVG likewise. MIN/MAX allow numbers or strings (same type) — mixed types in MIN/MAX → QueryError? "MIN/MAX 可用于数值或字符串（同类型）" — mixed → error. Let me raise QueryError on mixed.)
+  - Empty input (all None or empty group): SUM/AVG/MIN/MAX → None. COUNT → 0.
+  - Also SUM of numbers: result int or float; division for AVG: total/count → float. If all ints, AVG → float (e.g., 1.5). SUM of ints → int. Python sum fine.
+- Evaluate select items → out dict.
+- Evaluate having (if any) with ctx; keep if True.
+- Output row.
+
+Order values per group: evaluate order expr in group ctx; Column in group cols → representative row value; aggregates → precomputed. But alias resolution first.
+
+Then DISTINCT dedupe (on output tuples), sort, limit.
+
+Non-grouped: also DISTINCT then ORDER BY then LIMIT.
+
+Now SELECT * key ordering: from source rows: iterate rows, collect keys in order. Result rows: for each filtered row, dict with all columns (row.get(k)). For empty filtered → [] naturally.
+
+Also, for grouped query with SELECT * → error as decided.
+
+Output names uniqueness check: track seen names; duplicate → QueryError.
+
+Alias validation: alias must be NAME token. Also `AS` then NAME. What if alias collides with keyword like `AS select`? syntax error.
+
+Aggregate default name: f"{FUNC}({ARG})" where FUNC uppercased as written? "大写函数名" — e.g. `count(*)` → `COUNT(*)`. Since func keyword matching case-insensitive; output name uppercase. For arg: `*` or column name as written.
+
+Now, "聚合表达式的默认输出名是 FUNC(arg)" — top-level aggregate only.
+
+Expression inside select that is Column → name = column name. What about Column with alias → alias.
+
+Now WHERE validation: no aggregates allowed. Scan predicate AST for Agg nodes → QueryError.
+
+GROUP BY: list of NAMEs (columns). Duplicates? `GROUP BY a, a` — allowed? Not specified; allow. Group key tuple accordingly.
+
+HAVING without GROUP BY: allowed (aggregate over whole table). HAVING with columns not in group by (empty) → error.
+
+HAVING may contain aggregates — grouped query.
+
+ORDER BY in grouped query: Column must be group col or alias. Expression: columns must be group cols; aggregates fine.
+
+Now what about SELECT in non-grouped query containing... everything fine.
+
+Another check: LIMIT/OFFSET integer literals: NUM token with int type and >= 0. Tokenizer ensures non-negative? `-` separate token; if query `LIMIT -1` → OP '-' unexpected → syntax error. Good. Float `LIMIT 1.5` → QueryError (not int). 
+
+Trailing content: after parsing optional ';', ensure at end. If ';' then more tokens → error. Also multiple statements → error.
+
+Empty query / no tokens → QueryError.
+
+Now type checks in detail.
+
+eval arithmetic (BinOp + - * /):
+```
+l = eval(left), r = eval(right)
+if l is None or r is None: return None
+if not is_num(l) or not is_num(r): raise QueryError
+op...
+division: if r == 0: raise QueryError. (r == 0 covers 0 and 0.0; also -0.0 == 0 → error. Fine.)
+```
+Note bool excluded via is_num.
+
+Unary +/-: operand None → None; non-num → error; bool → error.
+
+is_num(v): isinstance(v, (int, float)) and not isinstance(v, bool).
+
+Comparison eval:
+```
+l, r
+if l is None or r is None: return None (for all comparison ops)
+op in (=, !=, <>):
+   if both num: cmp → result
+   elif both str: cmp
+   else: equal = False if type categories differ... 
+```
+Wait: "=" for same non-number same type (strings) → lex equality. Different types (number vs string, number vs bool, etc.) → False. What about two "other" types (bool vs bool)? True==True. Edge; let's define: if type category same (num/str/other) and same type... simpler: 
+```
+if is_num(l) and is_num(r): numeric compare
+elif isinstance(l,str) and isinstance(r,str): string compare
+elif type(l) is type(r) and not num/str → l == r (fallback equality)
+else: not equal
+```
+bool: type(True) is type(False) → bool equal. bool vs int: different types → not equal. Good enough.
+
+Ordering ops (< <= > >=): both num → ok; both str → ok; else QueryError ("不同类型"). 
+
+Now IN:
+```
+v = eval(expr)
+if v is None: return None (unknown) — but careful: SQL says NULL IN (NULL) is NULL; NULL IN (1,2) is NULL too (unknown). Yes any NULL v → NULL.
+else: results = []
+  for e in list: 
+     if both comparable for '='... use compare_eq_three_valued? For '=': v vs e; different types → False (not error). 
+     r = eq(v,e) → True/False (never None since v non-None; e could be None → None)
+  if True in results: True
+  elif None in results: None
+  else: False
+NOT IN → negate (None stays None)
+```
+
+Hmm wait: should IN with mixed types raise? No—equality across types is defined (not equal). Only ordering ops raise. IN uses equality. Good.
+
+LIKE:
+```
+v = eval(expr); pattern = eval? pattern must be literal string? Spec: `expr [NOT] LIKE pattern` — pattern is an expression? Could be literal or column? Typically literal. Parse as value_expr. Evaluate: if pattern is None → result? `x LIKE NULL` → NULL probably. Let's: if v is None → None; elif not isinstance(v, str) → QueryError; elif not isinstance(pattern, str): if pattern is None → None? Hmm "LIKE 非字符串抛 QueryError" — pattern non-string → QueryError. But NULL pattern... ambiguous. I'll treat pattern None → NULL result? Spec says non-string raises. NULL is not string... I'll make pattern None → QueryError? Hmm. "LIKE 非字符串抛 QueryError" most naturally: the left operand non-string → error (and pattern non-string → error). NULL left → NULL. For NULL pattern, I'll also return NULL (three-valued). Hmm, but strictly "非字符串抛" includes None → error. Risky either way. I think NULL pattern → NULL is more consistent with three-valued logic. But the spec explicitly lists NULL handling for LIKE: "NULL LIKE ...、NULL IN ... 等产生 NULL" — that's about left side. For pattern NULL... I'll choose: pattern not a string (including None) → QueryError. Hmm, but three-valued logic would say NULL. The spec sentence: "LIKE 非字符串抛 QueryError" — I'll apply to both sides: left non-string non-None → error; None → NULL; right non-string (including None) → error. Actually wait, if left is None → NULL regardless. Let me go: 
+```
+v = eval(expr)
+if v is None: return None
+if not isinstance(v, str): QueryError
+p = eval(pattern)
+if not isinstance(p, str): QueryError   # includes None
+match → True/False
+NOT → flip
+```
+
+Now predicate three-valued helpers:
+
+```
+def and3(vals): 
+  if any False → False
+  if any None → None
+  else True
+def or3(vals):
+  if any True → True
+  if any None → None
+  else False
+```
+
+eval_pred(node, ctx) → True/False/None.
+
+Nodes: Compare, IsNull, In, Like, And, Or, Not. Also ensure only predicate nodes reach; if other node type → QueryError (e.g. arithmetic as predicate). Actually also `SELECT` expr vs predicate distinct evaluators share eval_expr.
+
+Now let's think about evaluation context more concretely. I'll implement evaluator functions taking (node, row, group_rows, agg_values) where agg_values dict precomputed for group (or empty for non-grouped). For non-grouped, group_rows = None.
+
+Actually aggregates only in grouped queries; non-grouped queries contain no aggregates (else grouped). So ctx: row (rep), rows (group list or None), aggs dict.
+
+Column eval: row.get(name) if row is not None else None. Wait: for non-grouped, row is the current row. For grouped, representative row. For empty group, None → but columns can't appear then. OK.
+
+Agg eval: aggs[(func, arg)] — precomputed per group. Must include all aggs from select/having/order. Collect during planning: walk ASTs for Agg nodes, key (func.upper(), arg).
+
+Now planning validations summary:
+
+1. Tokenize → tokens; parse → query AST; errors → QueryError.
+2. Table exists.
+3. Walk select/having/order for aggregates → validate function/args.
+   - Walk includes nested in expressions, predicates.
+4. WHERE: no aggregates.
+5. GROUP BY: list of column names (parse ensures NAME). 
+6. Grouped determination: group_by non-empty or having present or any agg found.
+7. If grouped: collect non-agg columns in select/having/order (excluding inside Agg) → each must be in group_cols (set). Also ORDER BY: alias resolution happens later per-key; but the rule check: Column not in group by → error... except if it matches an alias! "排序表达式可以是 SELECT 输出别名（别名优先）". So ORDER BY Column name in output names → alias, skip rule. Else must be group col. Note SELECT/HAVING columns must be group cols regardless of alias matching (alias matching only for ORDER BY). Hmm — does SELECT column match alias exemption apply? No, rule is explicit for select: must be GROUP BY column.
+   
+   Wait, subtle: in grouped query, `SELECT dept, COUNT(*) FROM t GROUP BY dept ORDER BY dept` — ORDER BY dept is group col. Fine.
+
+   Also ORDER BY in grouped query with expression `x + 1` where x grouped → evaluate per group with rep row. Non-group columns in expression → error.
+
+8. SELECT list: items; star alone; each item name resolution; duplicates.
+9. DISTINCT handling.
+10. LIMIT/OFFSET int check.
+11. ORDER BY keys: parse expr + optional ASC/DESC.
+
+Now DISTINCT + ORDER BY alias check: order key must be Column whose name is in output names. (Output names include aliases and auto names.) "只能引用输出别名/输出列名" — yes any output name.
+
+Non-DISTINCT grouped: order Column: if name in output names → output value; elif in group cols → group value (rep row); else QueryError. Order expr non-Column: aggregates ok; columns must be group cols (check at planning). Literals fine (eval per group, constant). Arithmetic over aggregates fine.
+
+Wait — in non-grouped query ORDER BY: expr evaluated per row; Column not in output names → table column (row.get). Any expression fine.
+
+But hold on: for ORDER BY in non-grouped with DISTINCT — DISTINCT forces alias-only rule anyway.
+
+Now what about ORDER BY referencing output alias of aggregate: `SELECT COUNT(*) AS n FROM t ORDER BY n` — Column n in output names → output value. Good.
+
+Now sort value extraction: for each output row we need sort values. Build during row processing:
+
+Non-grouped: per filtered row: out = {}; sort_vals = [eval(order_expr) for each key after resolution]. But alias resolution: if order key is Column(name) and name in output_names → use out[name]... but out is built from select items — yes we have the name→value mapping. So sort value = out[name]. Note: this uses the output value of that column (post-alias). Good.
+
+Grouped: similar with group outputs.
+
+DISTINCT dedupe: key = tuple of values in output order. Values hashable (int/float/str/None). But 1 vs 1.0 equal → same key; True vs 1 equal in Python... whatever. Note float NaN edge ignored.
+
+Then stable sort with comparator; then limit slice.
+
+Also note: DISTINCT with zero output columns? `SELECT *` on empty → []. Not an issue.
+
+LIMIT: after sort: res[offset:offset+limit]. offset beyond → []. limit 0 → [].
+
+Now, output dict construction must preserve insertion order of select items (Python dicts ordered).
+
+Now the smoke test: 
+
+T = {"t": [{"id":1,"dept":"a","x":10},{"id":2,"dept":"a","x":20},{"id":3,"dept":"b","x":None}]}
+Query: SELECT dept, COUNT(*) AS n, SUM(x) AS s FROM t GROUP BY dept ORDER BY dept
+→ groups: a: rows1,2; b: row3. Outputs: {dept:a, n:2, s:30}, {dept:b, n:1, s:None}. Sort by dept asc: a, b. ✓.
+
+WHERE x IS NULL → id 3. ✓.
+
+Now think about "COUNT(col) 只计非 NULL" — yes.
+
+SUM with no rows → None. AVG similarly. AVG of ints → float? e.g. AVG of [2,4] → 3.0 or 3? "AVG" typically float. I'll do sum/count as float division. If sum is int, float division gives float. Fine. Actually careful: AVG of [10] → 10.0 float vs int 10 — tests might expect 10.0? Standard. Keep float(). Hmm, but maybe they expect exact? float(10) == 10 in Python comparisons, and == in test would pass (10.0 == 10 True). dict equality compares values with ==, so 10.0 == 10 → True. So safe either way.
+
+Now parse details for select list star: parse items; first check if next token is '*' → StarItem; if star and next token is ',' → QueryError (must be alone). Also `SELECT *, x` → error. Also after star, expect FROM.
+
+Item parse: expr = parse_expr; alias: if next is KW 'AS' → consume, expect NAME → alias. Note: what if expr is `*`? handled separately. Also alias for star not allowed (no AS after *? `SELECT * AS x` → error; we require FROM after star; AS unexpected → error. Good.)
+
+Output name for item:
+- alias if given.
+- elif isinstance(expr, Column) → expr.name
+- elif isinstance(expr, Agg) → f"{func}({arg})" with func uppercase
+- else QueryError (needs alias).
+
+Now aggregate function parsing: in parse primary, NAME token; if next token '(' → function. func name upper for validation: must be in {COUNT,SUM,AVG,MIN,MAX}; else QueryError. Parse arg:
+- if next is '*' → arg='*' (only COUNT; also only... `COUNT(*)`).
+- elif next is NAME → column; but if NAME followed by '(' → nested → QueryError. How to detect: parse NAME; if next is '(' → raise QueryError (nested aggregate or unknown). 
+- else → syntax error.
+- Then expect ')'.
+
+Validate func-arg combos:
+- COUNT: '*' or column. 
+- others: column only ('*' → QueryError).
+
+Also aggregates allowed in ORDER BY/HAVING/SELECT only (and inside expressions). Not in WHERE — scan.
+
+Also, should aggregates be allowed inside expressions in non-grouped context? Any aggregate → grouped. Yes.
+
+Now GROUP BY column names: parse list of NAME. Should GROUP BY allow expressions/ordinals? No.
+
+Now ORDER BY parse: list of items: expr = parse_expr; then optional ASC/DESC keyword. Note `ORDER BY x ASC, y DESC`.
+
+Edge: `ORDER BY 1`? Ordinal not supported; literal expr evaluated → constant → all equal. Fine, allowed? It's a literal expression; evaluating gives same value; no error. Whatever.
+
+Now the tokenizer keyword set: SELECT, DISTINCT, FROM, WHERE, GROUP, BY, HAVING, ORDER, ASC, DESC, LIMIT, OFFSET, AND, OR, NOT, IN, LIKE, IS, NULL, AS. Case-insensitive match. Note `ASC`/`DESC` keywords.
+
+Tokenizer implementation:
+
+```
+i=0
+while i < len(s):
+  c = s[i]
+  if c.isspace(): i+=1; continue
+  if c == "'": parse string
+  if c is digit or (c=='.' and next is digit)? skip leading dot; require digit start:
+  if digit: parse number
+  if ident start (letter/_): read word; if word.upper() in KEYWORDS → KW token (value word.upper(), text original? keyword value upper) else NAME (text original)
+  else operators:
+     two-char: <= >= <> != → check
+     single: = < > + - * / ( ) , ; 
+  else QueryError
+```
+
+Also `!` alone → error (since `!=` requires =).
+
+Numbers: `int` if no dot; `float` else. Store value (int/float). Token type NUM, value.
+
+String: scan until closing quote; `''` → literal quote. Unterminated → QueryError.
+
+Now parser class with index; helpers: peek(), next(), expect_kw(word), expect_name(), etc. All raise QueryError on mismatch.
+
+Parse query:
+
+```
+expect_kw('SELECT')
+distinct = False
+if peek is KW 'DISTINCT': distinct=True; advance
+items = parse_select_list()  # list of (expr, alias) or ('*', None)
+expect_kw('FROM')
+table = expect_name()
+where = None
+if peek KW 'WHERE': advance; where = parse_pred()
+group_by = []
+if peek KW 'GROUP': advance; expect_kw('BY'); group_by = [expect_name() for comma-separated]
+having = None
+if peek KW 'HAVING': advance; having = parse_pred()
+order_by = []
+if peek KW 'ORDER': advance; expect_kw('BY'); parse list: expr, optional ASC/DESC
+limit = None; offset = 0
+if peek KW 'LIMIT': advance; n = expect_int(); if peek KW 'OFFSET': advance; m = expect_int(); offset=m
+if peek ';': advance
+if not at end: QueryError
+```
+
+Wait: `LIMIT 5 OFFSET 2` vs `LIMIT 5, 2`? Not supported (comma form) → error.
+
+expect_int: token must be NUM with int value and >= 0 (tokenizer can't produce negative; but `LIMIT -1` → OP '-' → expect_int fails). Also float NUM → QueryError. Bool? no.
+
+Now planning and execution code.
+
+Let me now also handle: "聚合不允许出现在 WHERE 中" — scan where AST for Agg → QueryError.
+
+Aggregate scan function: walk node tree; for predicate nodes walk children; for expr nodes walk; collect Agg nodes; also collect Column nodes not inside Agg.
+
+Implement generic walkers:
+
+```
+def iter_expr(node): yields all descendant nodes (including node)
+```
+Define children per node type:
+- Literal: []
+- Column: []
+- Agg: [] (don't descend — nested aggs invalid anyway; but we validate arg is name/'*' so no children)
+- Unary: [operand]
+- BinOp: [l, r]
+- Compare: [l, r]
+- IsNull: [expr]
+- In: [expr] + list items? Items are exprs; for agg/col detection, include them.
+- Like: [expr, pattern]
+- And/Or: [a, b]; Not: [a]
+
+Walk with stack.
+
+Planning:
+
+```
+agg_nodes = []
+for node in walk(select exprs + having + order exprs): collect Agg
+if where: for node in walk(where): if Agg → QueryError
+validate each agg node: func in AGGS; arg validity (COUNT: '*' or col; else col only). Nesting impossible by parse.
+grouped = bool(group_by) or having is not None or agg_nodes
+```
+
+Wait: agg in ORDER BY makes grouped — agg_nodes includes order exprs. Yes.
+
+If grouped:
+- group_cols = group_by (list). Set.
+- Check columns in select/having/order (not inside Agg) ∈ group set. ORDER BY: if Column and name in output_names → ok (alias) — but output_names known after select processing. Plan order: process select first (get output names), then check.
+  For ORDER BY Column: if name in output_names → alias resolution (ok). elif name in group set → ok. else QueryError.
+  For ORDER BY other nodes containing Columns → those columns must be in group set.
+- SELECT * → QueryError in grouped.
+
+Also HAVING in non-grouped?? HAVING implies grouped. Yes.
+
+Non-grouped: no restrictions.
+
+Now evaluation.
+
+Define classes via tuples or small classes. I'll use simple classes with __slots__ or dataclass-like. Use plain classes.
+
+Actually to keep code compact, represent AST nodes as dicts? No—classes cleaner. Let me write:
+
+```
+class Node: pass
+class Lit(Node): value
+class Col(Node): name
+class Agg(Node): func (upper), arg ('*' or name)
+class Un(Node): op, e
+class Bin(Node): op, l, r
+class Cmp(Node): op, l, r
+class IsN(Node): e, neg
+class InN(Node): e, items, neg
+class LikeN(Node): e, p, neg
+class And(Node): a, b  -- or list; use binary chain
+class Or(Node): a, b
+class Not(Node): a
+```
+
+Evaluator context: I'll pass a dict-free tuple or a small class:
+
+```
+class Env:
+    __slots__ = ('row', 'rows', 'aggs')
+```
+row: rep row or None; rows: group rows (list) — only needed for... actually aggs precomputed, rows not needed at eval time except... nothing. Aggregates precomputed per group. So Env just needs row and aggs dict. Let me include rows anyway? Not needed. Drop.
+
+Wait: anything else evaluated per group needing rows? No—aggs precomputed. OK Env(row, aggs).
+
+eval_expr(e, env):
+- Lit → value
+- Col → env.row.get(name, None) if env.row is not None else None
+
+Hmm: row is dict; missing key → None. env.row.get(name) — but row could be non-dict? tables given as dicts. Use `row.get(name)` but if row lacks .get? Assume dict.
+
+- Agg → env.aggs[(func,arg)] — KeyError shouldn't happen (precomputed all). 
+- Un: v = eval; if None → None; check num; return ±v.
+- Bin: as described.
+- Predicates: eval_pred.
+
+eval_pred(p, env) → True/False/None; if node not predicate type → QueryError.
+
+For non-grouped: env.row = current row, aggs = {} (no aggs).
+
+Agg precomputation for group rows:
+
+```
+def compute_agg(func, arg, rows):
+    if func == 'COUNT':
+        if arg == '*': return len(rows)
+        return sum(1 for r in rows if r.get(arg) is not None)  # careful row.get
+    vals = [r.get(arg) for r in rows]
+    vals = [v for v in vals if v is not None]
+    if not vals: return None
+    if func == 'SUM': check all num; return sum
+    if func == 'AVG': check all num; return sum/len → float? sum(vals)/len(vals)
+    MIN/MAX: check all same category (num or str); mixed → QueryError; return min/max
+```
+
+Wait for SUM/AVG: if any value non-numeric → QueryError (type error). E.g., SUM over strings → QueryError. I think that's intended ("类型错误" generally).
+
+MIN/MAX mixed: numeric vs string → QueryError. Within numeric: fine. Strings: fine. bool? treat as other → error if mixed with others; same-type other → min/max? Edge, allow if same type? Keep: categorize: all num → ok; all str → ok; else QueryError.
+
+Note: empty vals → None for SUM/AVG/MIN/MAX.
+
+Also COUNT(col) where col missing in all rows → 0.
+
+Now, group representative row: rows[0] if rows else None.
+
+Grouping: 
+
+```
+if group_by:
+    groups = OrderedDict()
+    for r in rows:
+        key = tuple(r.get(c) for c in group_by)
+        groups.setdefault(key, []).append(r)
+    group_list = list(groups.items())
+else:
+    group_list = [(None, rows)]
+```
+
+Wait — tuple key with unhashable values? Values assumed hashable. Also note: 1 and 1.0 hash-equal → same group. Acceptable.
+
+But there's subtlety: group key values must equal group column values; also NULL keys group together — tuple None equals None. ✓.
+
+Now select evaluation per group:
+
+```
+out = {}
+for item in items:
+    if star: error (already planned)
+    v = eval_expr(item.expr, env)
+    name = item name
+    out[name] = v
+```
+
+Having: eval_pred → keep if True.
+
+Order values: per group, for each key: resolve:
+- If key.expr is Col(name) and name in output_names → out[name] (alias/output value).
+- Else eval_expr(key.expr, env) — for Col → rep row value; Agg → aggs; others → evaluate.
+
+For non-grouped per row: similar: if Col in output_names → out[name]; else eval_expr.
+
+DISTINCT dedupe before sort.
+
+Now, one more check: in grouped query, ORDER BY Col in output_names but NOT a group column — e.g. `SELECT COUNT(*) AS n FROM t GROUP BY dept ORDER BY n` fine. `ORDER BY dept` dept is group col. What if ORDER BY name matches output alias but query also... fine.
+
+Also: what if ORDER BY expr is Col not in output names, in non-grouped → table column eval. In grouped not in group cols → QueryError at planning. But planning check for ORDER BY Col: name in output_names → ok; elif grouped → must be in group set else QueryError; non-grouped → ok (table col). ✓.
+
+Now, what about ORDER BY expression containing aggregates in non-grouped? Impossible (agg → grouped).
+
+Edge: ORDER BY in grouped query referencing literal or arithmetic of literals — fine.
+
+Now DISTINCT with grouped? Allowed.
+
+Now also check: "若使用 DISTINCT，ORDER BY 只能引用输出别名/输出列名" — for grouped too. Planning: if distinct: each order key must be Col with name in output_names. Note even in non-grouped, `ORDER BY x+1` with DISTINCT → error.
+
+Now LIMIT/OFFSET application: final list slicing.
+
+Now output: list of dicts.
+
+Let me also double check star output for non-grouped: columns from all source rows (before WHERE? we said either interpretation yields [] when empty; when non-empty filtered, both interpretations? Using source-table order vs filtered-rows order — if filtered rows have same key sets... key order from source rows is fixed; filtered rows rendered with all columns. If we used filtered rows' key order, it'd be the same set (all rows same schema? not necessarily—rows can have different keys!). Hmm. Example: rows = [{"a":1},{"b":2}]; SELECT * → columns [a, b]; row2 → {"a": None, "b": 2}. Both interpretations: filtered rows key order would differ per row... "输出列顺序为所有行中键首次出现的顺序" — union across all rows, so use union. If WHERE filters to subset, union of subset vs union of all — e.g., row [{"a":1},{"b":2}], WHERE false → [] both ways. WHERE selects only row1 → with source-union: [{"a":1,"b":None}]; with filtered-union: [{"a":1}]. Which is right? Ambiguous. Hmm. I'll go with union over all source rows (table schema), since "所有行" most likely means table rows. Actually let me reconsider: "SELECT * 的输出列顺序为所有行中键首次出现的顺序（缺失键按 None 输出；空表 SELECT * 返回 []）". "所有行" — in context of result rows? The parenthetical "空表 SELECT * 返回 []" suggests talking about the table's rows. I'll compute union from the source table rows. Result: consistent schema. Good.
+
+Hmm, but consider WHERE filtering — spec doesn't clarify; union-from-source is defensible. Go.
+
+Now code structure. Let me write it.
+
+```python
+import re
+from collections import OrderedDict
+
+class QueryError(Exception):
+    pass
+
+# ---------- Lexer ----------
+
+KEYWORDS = {"SELECT","DISTINCT","FROM","WHERE","GROUP","BY","HAVING","ORDER","BY","ASC","DESC","LIMIT","OFFSET","AND","OR","NOT","IN","LIKE","IS","NULL","AS"}
+```
+
+Wait "BY" included. Set dedupes.
+
+Token = (kind, value) where kind in {'KW','NAME','NUM','STR','OP','END'}. For KW value = uppercase word. NAME value = raw. NUM value = int/float. STR value = str. OP value = op string.
+
+```
+def tokenize(s):
+    toks=[]; i=0; n=len(s)
+    while i<n:
+        c=s[i]
+        if c.isspace(): i+=1; continue
+        if c=="'":
+            j=i+1; buf=[]
+            while True:
+                if j>=n: raise QueryError("unterminated string")
+                if s[j]=="'":
+                    if j+1<n and s[j+1]=="'": buf.append("'"); j+=2; continue
+                    j+=1; break
+                buf.append(s[j]); j+=1
+            toks.append(("STR","".join(buf))); i=j; continue
+        if c.isdigit():
+            j=i
+            while j<n and s[j].isdigit(): j+=1
+            isfloat=False
+            if j<n and s[j]=='.' and j+1<n and s[j+1].isdigit():
+                isfloat=True; j+=1
+                while j<n and s[j].isdigit(): j+=1
+            # optional exponent? skip
+            text=s[i:j]
+            toks.append(("NUM", float(text) if isfloat else int(text)))
+            i=j; continue
+        if c.isalpha() or c=='_':
+            j=i
+            while j<n and (s[j].isalnum() or s[j]=='_'): j+=1
+            w=s[i:j]
+            if w.upper() in KEYWORDS: toks.append(("KW", w.upper()))
+            else: toks.append(("NAME", w))
+            i=j; continue
+        two=s[i:i+2]
+        if two in ("<>","<=",">=","!="):
+            toks.append(("OP", two)); i+=2; continue
+        if c in "=-*()/+<>,;":
+            toks.append(("OP", c)); i+=1; continue
+        raise QueryError(f"unexpected character {c!r}")
+    toks.append(("END", None))
+    return toks
+```
+
+Note: identifiers with unicode? c.isalpha covers unicode letters — fine, allow.
+
+Parser:
+
+```
+class Parser:
+    def __init__(self, toks): self.t=toks; self.i=0
+    def peek(self): return self.t[self.i]
+    def kind(self): return self.t[self.i][0]
+    def val(self): return self.t[self.i][1]
+    def advance(self): tok=self.t[self.i]; self.i+=1; return tok
+    def expect_kw(self,w):
+        if self.kind()!="KW" or self.val()!=w: raise QueryError(f"expected {w}")
+        return self.advance()
+    def expect_name(self):
+        if self.kind()!="NAME": raise QueryError("expected identifier")
+        return self.advance()[1]
+    def expect_op(self,o):
+        if self.kind()!="OP" or self.val()!=o: raise QueryError(f"expected {o}")
+        return self.advance()
+```
+
+Expression parsing:
+
+```
+def parse_expr(self): return self.parse_add()
+
+def parse_add(self):
+    l=self.parse_mul()
+    while self.kind()=="OP" and self.val() in "+-":
+        op=self.advance()[1]; r=self.parse_mul(); l=Bin(op,l,r)
+    return l
+
+def parse_mul(self):
+    l=self.parse_unary()
+    while self.kind()=="OP" and self.val() in "*/":
+        op=...; r=self.parse_unary(); l=Bin(op,l,r)
+    return l
+
+def parse_unary(self):
+    if self.kind()=="OP" and self.val() in "+-":
+        op=self.advance()[1]; e=self.parse_unary(); return Un(op,e)
+    return self.parse_primary()
+
+def parse_primary(self):
+    k=self.kind()
+    if k=="NUM": return Lit(self.advance()[1])
+    if k=="STR": return Lit(self.advance()[1])
+    if k=="KW" and self.val()=="NULL": self.advance(); return Lit(None)
+    if k=="NAME":
+        name=self.advance()[1]
+        if self.kind()=="OP" and self.val()=="(":
+            # function call
+            self.advance()
+            if self.kind()=="OP" and self.val()=="*":
+                self.advance(); arg="*"
+            elif self.kind()=="NAME":
+                arg=self.advance()[1]
+                if self.kind()=="OP" and self.val()=="(": raise QueryError("nested/unknown aggregate")
+            else: raise QueryError("bad aggregate argument")
+            self.expect_op(")")
+            return Agg(name.upper(), arg)
+        return Col(name)
+    if k=="OP" and self.val()=="(":
+        self.advance(); e=self.parse_expr(); self.expect_op(")"); return e
+    raise QueryError("unexpected token in expression")
+```
+
+Note function name uppercased for Agg node; validation of func name happens... we could validate here (must be one of 5) — but also arg validity. Do it here: if name.upper() not in AGGS → QueryError. And arg checks: if arg=="*" and func!="COUNT" → error; func known. Let me validate in parser for locality. But "未知函数" error — yes QueryError.
+
+Predicate parsing with backtracking:
+
+```
+def parse_pred(self): return self.parse_or()
+
+def parse_or(self):
+    l=self.parse_and()
+    while KW OR: r=self.parse_and(); l=Or(l,r)
+    return l
+
+def parse_and(self):
+    l=self.parse_not()
+    while KW AND: ...
+    return l
+
+def parse_not(self):
+    if KW NOT: self.advance(); return Not(self.parse_not())
+    return self.parse_atom()
+
+def parse_atom(self):
+    if self.kind()=="OP" and self.val()=="(":
+        save=self.i
+        # try parenthesized predicate
+        try:
+            self.advance()
+            p=self.parse_pred()
+            self.expect_op(")")
+            return p
+        except QueryError:
+            self.i=save
+            # fall through to expression-based
+    e=self.parse_expr()
+    # postfix
+    k=self.kind(); v=self.val() if k in ("KW","OP") else None
+    if k=="KW":
+        if v=="IS":
+            self.advance(); neg=False
+            if KW NOT: advance; neg=True
+            self... expect KW NULL → return IsN(e, neg)
+            # need expect KW NULL
+        if v=="IN": ... (NOT prefix handled? `x NOT IN` — at this point NOT would have been consumed by parse_not? No: parse_not checks NOT at start of atom position. `x NOT IN (...)`: after parse_expr → x; next token NOT... but parse_and loop checks AND... we need to handle NOT IN here.
+        if v=="LIKE": ...
+        if v=="NOT": if next is IN or LIKE → handle negated.
+    if k=="OP" and v in ("=","!=", "<>", "<", "<=", ">", ">="):
+        op; r=self.parse_expr(); return Cmp(op,e,r)
+    return e
+```
+
+Wait — issue: parse_not at and-level handles leading NOT; but postfix NOT for IN/LIKE: in atom after expression, if KW NOT and the following is IN/LIKE → consume. Let me restructure atom postfix:
+
+```
+def parse_atom(self):
+    if '(':
+        try parenthesized pred (backtrack)
+    e = parse_expr()
+    loop for postfix? Only one postfix expected. Handle:
+    if KW IS: advance; neg = consume NOT if present; expect KW NULL; return IsN(e,neg)
+    neg=False
+    if KW NOT:
+        if next KW IN or LIKE: advance; neg=True
+        else: return e? `x NOT ...` weird → return e, leftover NOT → error later at query level (expecting FROM etc.) → eventually QueryError. Actually leftover tokens cause "expected FROM" error. Fine, but better to just let it error. I'll handle: if NOT followed by IN/LIKE → negated; else leave (error later).
+    if KW IN: advance; expect '('; items = expr list separated by ','; expect ')'; return InN(e, items, neg)
+    if KW LIKE: advance; p=parse_expr(); return LikeN(e,p,neg)
+    if OP in comp ops: ...
+    return e
+```
+
+But careful: `x IS NOT NULL` — after IS, optional NOT, then NULL. ✓.
+
+Also comparison where left is parenthesized pred? No.
+
+Now `NOT` at and-level: parse_not handles NOT prefix. But `NOT x IN (1)`: parse_not → NOT, parse_not → atom → x, postfix NOT IN → InN neg... so NOT applied to whole thing? We get Not(InN(x, [1], neg=True)). Double negation fine. OK.
+
+One concern: parse_atom tries parenthesized predicate first via backtracking; but consider `(a) + 1 > 2`? atom sees '(' → try parenthesized pred: parse_pred inside → a; then expect ')' → ok → returns Col(a) as predicate; then in atom we return that; back in parse_and/parse_or: next token '+' → not AND/OR → return up to... parse_expr's parse_add called parse_atom? No wait — atom is predicate-level; parse_expr (for select) doesn't call atom. But here in WHERE clause, `(a) + 1 > 2`: atom tries '(' pred ')': inside, parse_pred → parse_or → parse_and → parse_not → parse_atom → parse_expr → a... then expect ')' ✓ → returns predicate (a). Back in atom, return it. Then parse_and sees '+' → not AND → parse_or sees '+' → not OR → returns to parse_pred caller → leftover '+' → error "expected..." Actually the caller (WHERE parsing) just takes parse_pred result and continues to next clause check: next token is '+' → not GROUP/HAVING/ORDER/LIMIT/; → "expected FROM"? No—we're after WHERE; the query parser would then see leftover '+' and fail at end → QueryError. Good. But semantically `(a)+1 > 2` — user might expect it to work. Spec doesn't require parenthesized arithmetic as predicate operand? "支持 AND OR NOT 与括号" for predicates; parentheses for predicates. Arithmetic in parens as comparison operand works via parse_expr's primary. `(a)+1 > 2` fails with backtracking-first approach. Alternative: try expression-first with backtracking to parenthesized-pred. Let me flip: try expression-based first; if postfix fails... no wait, the ambiguity is only when '(' starts and we need to decide. Cases:
+- `(a AND b) OR c`: expression-first: parse_expr → primary '(' → parse_expr → a; expect ')' → sees AND → fail → backtrack → try parenthesized pred → works.
+- `(a) + 1 > 2`: expression-first: parse_expr → (a) → then postfix: '+' not a predicate postfix → return Col? no—returns Bin((a),+,... wait parse_expr already consumed `(a)` then atom-level postfix sees '+' → not predicate op → return the Bin expr as "predicate"? Then leftover... hmm atom returns Bin expr (arithmetic) as predicate node. Then parse_and sees '+'... no wait parse_atom returned after parse_expr consumed `(a)+1`? Let me re-trace: parse_expr → parse_add → parse_mul → parse_primary → '(' → parse_expr → a → ')' → back in parse_add: sees '+' → parse (a)+1 → returns Bin. Then atom postfix: next '>' → comparison op → Cmp('>', Bin, parse_expr → 2). So `(a)+1 > 2` works with expression-first! And `(a AND b) OR c` needs fallback.
+
+So: try expression-first in atom? But expression-first can't parse `(a AND b)` — parse_expr inside parens hits AND → after parsing `a`, primary returns a; parse_add sees AND (not +/-) → returns a; expect ')' fails (sees AND) → QueryError → backtrack → try parenthesized pred. 
+
+But another case: `((a))` — expression-first works. `(NOT a)`? — expression-first: '(' parse_expr → primary NAME 'NOT'? NOT is KW not NAME → primary fails → QueryError → backtrack → parenthesized pred → parse_pred → NOT a ✓.
+
+And `(a) = 1`: expression-first: parse_expr → (a) → postfix '=' → Cmp ✓.
+
+So expression-first with parenthesized-pred fallback handles everything. Implement:
+
+```
+def parse_atom(self):
+    if self.kind()=="OP" and self.val()=="(":
+        save=self.i
+        try:
+            return self.parse_paren_expr()  # '(' expr ')' then postfix? 
+        ...
+```
+
+Hmm, cleaner: 
+
+```
+def parse_atom(self):
+    if '(':
+        save = i
+        try:
+            p = parse '(' pred ')'   # consume and parse
+            return p
+        except QueryError:
+            i = save
+    e = parse_expr()
+    ... postfix ...
+```
+
+With paren-first, `(a)+1>2` fails as shown. With expr-first, `(a AND b) OR c` works via fallback. Which cases matter? Test suites likely include `(a > 1 AND b < 2) OR ...` and `x IN (1,2)`... IN handled separately. Parens around predicate: `(x > 1) AND y`. Both orders handle. `(a) = 1`: paren-first fails?? Let me re-check paren-first: parse '(' → parse_pred → ... → atom → parse_expr → a → then in atom postfix: next ')' → return Col(a). parse_and: next ')' not AND → return. parse_or → return. expect ')' ✓ → returns predicate Col(a). Back at outer atom (the one that tried parenthesized): returns it. Then outer parse_and sees '=' → not AND → ... leftover '=' → error. So paren-first fails on `(a)=1`. Expr-first handles it. Expr-first fails on `(a AND b) OR c` only if no fallback; with fallback it's fine.
+
+So expr-first + fallback is strictly better. Implement:
+
+```
+def parse_atom(self):
+    if self.kind()=="OP" and self.val()=="(":
+        save=self.i
+        try:
+            self.advance()  # '('
+            e = self.parse_expr()
+            self.expect_op(")")
+        except QueryError:
+            self.i = save
+            e = None  # signal fallback
+        else:
+            # we parsed a parenthesized expression; now postfix applies
+            return self.parse_postfix(e)   # e.g. (a) = 1 → postfix
+        # hmm need structure
+```
+
+Let me restructure: 
+
+```
+def parse_atom(self):
+    e = None
+    used_paren_expr = False
+    if self.kind()=="OP" and self.val()=="(":
+        save=self.i
+        try:
+            self.advance()
+            e=self.parse_expr()
+            self.expect_op(")")
+            used_paren_expr=True
+        except QueryError:
+            self.i=save
+    if not used_paren_expr:
+        # try parenthesized predicate
+        if self.kind()=="OP" and self.val()=="(":
+            save=self.i
+            try:
+                self.advance()
+                p=self.parse_pred()
+                self.expect_op(")")
+                return p
+            except QueryError:
+                self.i=save
+        e=self.parse_expr()
+    return self.parse_postfix(e)
+```
+
+Wait, but if first attempt (paren expr) succeeded, we use it. If it failed (e.g. `(a AND b)`), we restore and try parenthesized predicate. If paren-expr attempt succeeded but there was actually more... e.g. `(a) = 1` — paren expr attempt succeeds parsing `(a)`, postfix '= 1' → Cmp ✓. `(a AND b) OR c` — paren expr attempt fails at expect ')' → restore → paren pred attempt: '(' → parse_pred → inside: parse_or → parse_and → parse_not → parse_atom → '(' again! Now inside, parse_atom tries paren-expr: '(' a ')' ✓ → returns postfix of a → next token AND → postfix none → returns Col(a). parse_and sees AND → parse_not → atom → '(' b ')' ✓. Or ✓. expect ')' ✓ → returns Or-pred. 
+
+But infinite regress? Inside paren-pred attempt, atom tries paren-expr first — for `(a AND b)` inner content `a AND b` — paren-expr attempt at outer level failed, so at atom level (inside pred), token is '('... wait no. Let me re-trace: outer atom: token '('. Attempt paren-expr: advance '(', parse_expr → `a`; expect ')' → sees AND → fail → restore (i at outer '('). Then attempt paren-pred: advance '(', parse_pred → parse_or → parse_and → parse_not → parse_atom → token '(' (the same one) → try paren-expr: '(' a ')' → returns a (postfix none) → parse_not returns → parse_and: sees AND → parse_not → parse_atom: '(' b ')' → b → Or(a,b) → parse_or → back → expect ')' ✓ → return Or. Outer atom returns Or-pred. Then parse_and at WHERE level: sees OR → ... ✓. Works.
+
+Edge: what about `((a))`? paren-expr attempt: '(' then parse_expr → primary '(' a ')' ✓ → returns a → expect ')' ✓ → postfix none → a. ✓.
+
+Ambiguity case: `(a) + 1` as predicate: paren-expr attempt: '(' a ')' ✓ → postfix: '+' not predicate op → returns Bin((a),+1) as predicate node → eval → QueryError (not predicate). Acceptable (arithmetic as boolean is invalid anyway).
+
+But wait: `(a) AND (b)`? paren-expr attempt: '(' a ')' ✓ → postfix: AND not predicate postfix → return Col(a). parse_and sees AND → parse atom → '(' b ')' ✓ → And. 
+
+Now, one more subtlety: parse_expr inside paren-expr attempt could succeed partially then fail later, e.g. `(a, b)`? Not relevant.
+
+Also IN list items: parse_expr each.
+
+Now `parse_postfix(e)`:
+
+```
+def parse_postfix(self, e):
+    k=self.kind()
+    if k=="OP" and self.val() in ("=","!=", "<>", "<", "<=", ">", ">="):
+        op=self.advance()[1]; r=self.parse_expr(); return Cmp(op,e,r)
+    if k=="KW":
+        v=self.val()
+        if v=="IS":
+            self.advance(); neg=False
+            if self.kind()=="KW" and self.val()=="NOT": self.advance(); neg=True
+            self- expect KW NULL → return IsN(e,neg)
+            # expect keyword NULL
+        neg=False
+        if self.kind()=="KW" and self.val()=="NOT":
+            # lookahead: save
+            save=self.i; self.advance()
+            if self.kind()=="KW" and self.val() in ("IN","LIKE"):
+                neg=True
+            else:
+                self.i=save
+                return e   # NOT leftover → error later
+        if self.kind()=="KW" and self.val()=="IN":
+            self.advance(); self.expect_op("(")
+            items=[self.parse_expr()]
+            while self.kind()=="OP" and self.val()==",": self.advance(); items.append(self.parse_expr())
+            self.expect_op(")")
+            return InN(e,items,neg)
+        if self.kind()=="KW" and self.val()=="LIKE":
+            self.advance(); p=self.parse_expr(); return LikeN(e,p,neg)
+    return e
+```
+
+Careful with IS: expect NULL keyword; use a helper expect_kw("NULL").
+
+Now top-level parse:
+
+```
+def parse_query(self):
+    expect_kw("SELECT")
+    distinct=False
+    if peek KW DISTINCT: distinct=True; advance
+    items=[]; star=False
+    # select list
+    if self.kind()=="OP" and self.val()=="*":
+        self.advance(); star=True
+        if not (self.kind()=="KW" and self.val()=="FROM"): raise QueryError("* must be alone")
+        # actually if comma → error; check: if next is ',' → error. Let next be FROM enforced later.
+    else:
+        loop items: expr=parse_expr(); alias=None; if KW AS: advance; alias=expect_name(); items.append((expr,alias)); if ',' continue else break
+    expect_kw("FROM")
+    table=expect_name()
+    ...
+```
+
+For star: after '*', if next token is ',' → QueryError. If it's FROM → fine. If something else → FROM expectation fails → QueryError. So just: if star and next is OP ',' → error. Actually simply proceed to expect_kw FROM; if ',' there, error. But message clarity unimportant. But `SELECT *, x` → after '*' expect FROM sees ',' → error ✓.
+
+Also can star have alias? `SELECT * AS x` → expect FROM sees AS → error ✓.
+
+Rest:
+
+```
+where=None
+if peek KW WHERE: advance; where=parse_pred()
+group_by=[]
+if peek KW GROUP: advance; expect_kw BY; 
+    loop: name=expect_name(); group_by.append(name); if ',' continue else break
+having=None
+if peek KW HAVING: advance; having=parse_pred()
+order_by=[]
+if peek KW ORDER: advance; expect_kw BY;
+    loop: e=parse_expr(); direction='ASC'; if KW ASC/DESC: advance; append((e,dir)); ',' continue else break
+limit=None; offset=0
+if peek KW LIMIT:
+    advance; n=expect_nonneg_int(); limit=n
+    if peek KW OFFSET: advance; offset=expect_nonneg_int()
+if peek OP ';': advance
+if kind != END: raise QueryError("trailing tokens")
+```
+
+expect_nonneg_int: NUM token with int value (not float) and >=0. NUM value always >=0 from lexer (no sign). So just check type int.
+
+Now planner + executor.
+
+```
+AGG_FUNCS = {"COUNT","SUM","AVG","MIN","MAX"}
+
+def execute(query, tables):
+    toks = tokenize(query)
+    p = Parser(toks)
+    q = p.parse_query()
+    ... plan ...
+    ... run ...
+    return results
+```
+
+Planning:
+
+```
+if q.table not in tables (and it's a dict): raise QueryError("unknown table")
+rows = tables[q.table]
+```
+
+tables type dict[str, list[dict]]; check `table in tables`. Also rows must be list? assume.
+
+Collect agg nodes from select exprs, having, order exprs; check where has none.
+
+```
+def walk(node):  # generator of nodes
+```
+
+Implement children map:
+
+```
+def child_nodes(node):
+    if isinstance(node, (Lit, Col)): return []
+    if isinstance(node, Agg): return []
+    if isinstance(node, Un): return [node.e]
+    if isinstance(node, Bin): return [node.l, node.r]
+    if isinstance(node, Cmp): return [node.l, node.r]
+    if isinstance(node, IsN): return [node.e]
+    if isinstance(node, InN): return [node.e, *node.items]
+    if isinstance(node, LikeN): return [node.e, node.p]
+    if isinstance(node, (And, Or)): return [node.a, node.b]
+    if isinstance(node, Not): return [node.a]
+    raise ...
+```
+
+Walk:
+
+```
+def walk(root):
+    stack=[root]
+    while stack:
+        n=stack.pop(); yield n; stack.extend(child_nodes(n))
+```
+
+Collect aggs:
+
+```
+agg_nodes=[]
+for expr,_ in q.items (if not star): agg_nodes += [n for n in walk(expr) if isinstance(n,Agg)]
+if having: ...
+for e,d in order: ...
+```
+
+Validate each agg: func in AGG_FUNCS (parser already? I'll validate in planner to keep parser simpler—either fine). arg: if arg=='*': must func COUNT; else col name — fine. Also check no nested — parser ensures arg is name or '*'.
+
+Where aggs → error.
+
+grouped = bool(group_by) or having is not None or agg_nodes.
+
+Star handling:
+- if star: if grouped → QueryError. (Also if not grouped, fine.)
+- else: compute names; check duplicates; check needs alias for non-Col/Agg top-level.
+
+Wait — top-level Agg default name: `f"{func}({arg})"`. E.g. Agg("COUNT","*") → "COUNT(*)". Agg("SUM","x") → "SUM(x)". Note func stored upper.
+
+For grouped: check columns in select (outside aggs) ∈ group set. Walk each select expr, but skip subtrees under Agg. So write a walker that doesn't descend into Agg:
+
+```
+def walk_no_agg(root):
+    stack=[root]
+    while stack:
+        n=stack.pop()
+        if isinstance(n, Agg): continue  # don't descend, don't yield? yield? we skip
+        yield n
+        stack.extend(child_nodes(n))
+```
+
+Agg has no children anyway. So just filter.
+
+Collect columns: [n.name for n in walk(expr) if isinstance(n,Col)].
+
+If grouped: each such col must be in set(group_by) else QueryError. For HAVING same. For ORDER BY: if node is Col and name in output_names → ok; else columns must be group cols. Note: output_names includes auto names like "COUNT(*)" — an ORDER BY Col matching such name? Weird but allowed by rule. Fine.
+
+Order of planning: select names first (needs items), then group checks, then order checks.
+
+Also non-grouped: order exprs any columns (table columns) — no restriction.
+
+DISTINCT + ORDER BY: if distinct: each order key must be Col with name in output_names; else QueryError.
+
+HAVING without... fine.
+
+Now execution.
+
+Non-grouped path:
+
+```
+out_names = [name for each item]
+results=[]  # list of (outdict, sorttuple)
+for row in rows:
+    env = Env(row, {})
+    if where is not None:
+        r = eval_pred(where, env)
+        if r is not True: continue
+    out={}
+    if star:
+        out = {c: row.get(c) for c in all_cols}
+    else:
+        for (expr, name) in items: out[name]=eval_expr(expr, env)
+    sortv = []
+    for (e,d) in order_keys:
+        if isinstance(e, Col) and e.name in out_names:
+            sortv.append(out[e.name])
+        else:
+            sortv.append(eval_expr(e, env))
+    results.append((out, tuple(sortv), row?))
+```
+
+Wait — need DISTINCT before sort, then sort, then limit. Keep list of (out, sortvals). Dedupe:
+
+```
+if distinct:
+    seen=set(); res=[]
+    for out,sv in results:
+        key=tuple(out.values())  # order of out insertion = select order ✓
+        if key in seen: continue
+        seen.add(key); res.append((out,sv))
+    results=res
+```
+
+Note: out.values() hashable (int/float/str/None). ✓.
+
+Sort:
+
+```
+if order_keys:
+    def cmp(a,b): ... using sv tuples
+    results.sort(key=cmp_to_key(cmp))
+```
+
+cmp uses indices per key with desc flags. Build keyspec list: [(idx, desc)]. Compare a[idx], b[idx].
+
+compare_values(v1, v2) for sort:
+
+```
+def sort_key_cmp(a,b):
+    if is_num(a) and is_num(b): return (a>b)-(a<b)
+    if isinstance(a,str) and isinstance(b,str): return (a>b)-(a<b)
+    raise QueryError("cannot sort mixed types")
+```
+
+Note: bool excluded from is_num; bool vs bool → error. Fine.
+
+Then limit:
+
+```
+start=offset; end=offset+limit if limit is not None else None
+results = results[start:end]
+return [out for out,_ in results]
+```
+
+Wait LIMIT optional; if limit None → no slice (but offset only allowed with limit). So: if limit is not None: results = results[offset:offset+limit].
+
+Grouped path:
+
+```
+if group_by:
+    groups=OrderedDict()
+    for row in rows:
+        key=tuple(row.get(c) for c in group_by)
+        groups.setdefault(key,[]).append(row)
+    glist=list(groups.values())
+else:
+    glist=[rows]
+```
+
+Collect agg specs: set of (func,arg) from agg_nodes. For each group compute aggs dict.
+
+```
+agg_specs = sorted set? order irrelevant; use dict.
+for grp in glist:
+    rep = grp[0] if grp else None
+    env_row = rep
+    aggs={}
+    for (f,a) in agg_specs:
+        aggs[(f,a)] = compute_agg(f,a,grp)
+    env=Env(rep, aggs)
+    if having: r=eval_pred(having, env); if r is not True: continue
+    out={}
+    for item: eval
+    sortvals per order key: Col in output_names → out[name]; else eval_expr(e, env)
+```
+
+Wait ordering: HAVING filters groups; compute out regardless. Also star in grouped → error at planning, so items always non-star here.
+
+Then DISTINCT dedupe, sort, limit as above.
+
+Note: for grouped query with empty table and no GROUP BY: one group with rep=None, aggs computed on empty → COUNT 0 etc. Output one row. ✓ spec.
+
+With GROUP BY and empty table → glist=[] → results []. ✓.
+
+Now eval functions.
+
+```
+class Env:
+    __slots__=("row","aggs")
+    def __init__(self,row,aggs): self.row=row; self.aggs=aggs
+```
+
+eval_expr:
+
+```
+def eval_expr(e, env):
+    if isinstance(e,Lit): return e.value
+    if isinstance(e,Col):
+        if env.row is None: return None
+        return env.row.get(e.name)
+    if isinstance(e,Agg):
+        return env.aggs[(e.func,e.arg)]
+    if isinstance(e,Un):
+        v=eval_expr(e.e,env)
+        if v is None: return None
+        require_num(v)
+        return -v if e.op=='-' else +v
+    if isinstance(e,Bin):
+        l=eval_expr(e.l,env); r=eval_expr(e.r,env)
+        if l is None or r is None: return None
+        require_num(l); require_num(r)
+        if e.op=='+': return l+r
+        if e.op=='-': return l-r
+        if e.op=='*': return l*r
+        if e.op=='/':
+            if r==0: raise QueryError("division by zero")
+            return l/r
+    raise QueryError("invalid expression")
+```
+
+Wait — Agg KeyError if not precomputed (e.g., agg in ORDER BY not collected?). We collect from select/having/order — all places. OK.
+
+Hmm, one thing: require_num excludes bool: `isinstance(v,(int,float)) and not isinstance(v,bool)`.
+
+eval_pred:
+
+```
+def eval_pred(p, env):
+    if isinstance(p, Cmp):
+        l=eval_expr(p.l,env); r=eval_expr(p.r,env)
+        return eval_cmp(p.op,l,r)
+    if isinstance(p,IsN):
+        v=eval_expr(p.e,env)
+        res = v is None
+        return res if not p.neg else (not res)
+```
+
+Wait IS NOT NULL: v is None → negated → False... IS NOT NULL of non-null → True. `res = (v is None); return (not res) if neg else res`. ✓.
+
+```
+    if isinstance(p, InN):
+        v=eval_expr(p.e,env)
+        if v is None: return None
+        res=False; unknown=False
+        for it in p.items:
+            iv=eval_expr(it,env)
+            c=eq3(v,iv)  # returns True/False/None
+            if c is True: res=True; break
+            if c is None: unknown=True
+        final = True if res else (None if unknown else False)
+        return (not final) if (p.neg and final is not None) else final
+```
+
+Careful: NOT of None is None. `final is not None and neg → not final`.
+
+Hmm wait, if neg and final True → False ✓; final False → True ✓; None → None ✓.
+
+```
+    if isinstance(p, LikeN):
+        v=eval_expr(p.e,env)
+        if v is None: return None
+        if not isinstance(v,str): raise QueryError("LIKE requires string")
+        pat=eval_expr(p.p,env)
+        if not isinstance(pat,str): raise QueryError("LIKE requires string pattern")
+        m = like_match(v,pat)
+        return (not m) if p.neg else m
+    if isinstance(p,(And,Or)):
+        a=eval_pred(p.a,env); b=eval_pred(p.b,env)
+        if isinstance(p,And):
+            if a is False or b is False: return False
+            if a is None or b is None: return None
+            return True
+        else:
+            if a is True or b is True: return True
+            if a is None or b is None: return None
+            return False
+    if isinstance(p,Not):
+        a=eval_pred(p.a,env)
+        return None if a is None else (not a)
+    raise QueryError("invalid predicate")
+```
+
+Note And/Or as binary nodes built by parser chaining. ✓.
+
+eq3(l,r) for IN: returns True/False/None:
+
+```
+def eval_cmp(op,l,r):
+    if l is None or r is None: return None
+    if op in ("=","!=","<>"):
+        return cmp_eq(op,l,r)
+    # ordering
+    if is_num(l) and is_num(r): c = -1 if l<r else (0 if l==r else 1)
+    elif isinstance(l,str) and isinstance(r,str): c = ...
+    else: raise QueryError("cannot compare types")
+    ...
+```
+
+cmp_eq(op,l,r):
+```
+eqval:
+  if is_num(l) and is_num(r): eq = l==r
+  elif isinstance(l,str) and isinstance(r,str): eq = l==r
+  elif type(l) is type(r): eq = (l==r)   # same other type (bool etc.)
+  else: eq=False
+return eq if op in ("=","<>") ... op "=" → eq; "!=" "<>" → not eq
+```
+
+Wait "=" → return eq; "!=" or "<>" → return not eq. But careful with NaN — ignore.
+
+Ordering result mapping: op '<': c<0; '<=': c<=0; '>': c>0; '>=': c>=0.
+
+like_match(s, pat): build regex:
+
+```
+def like_match(s, pat):
+    parts=[]
+    for ch in pat:
+        if ch=='%': parts.append('.*')
+        elif ch=='_': parts.append('.')
+        else: parts.append(re.escape(ch))
+    return re.fullmatch(''.join(parts), s, re.DOTALL) is not None
+```
+
+Wait re.fullmatch(pattern, string, flags) — signature: re.fullmatch(pattern, string, flags=0). ✓.
+
+compute_agg:
+
+```
+def compute_agg(f,a,rows):
+    if f=="COUNT":
+        if a=="*": return len(rows)
+        return sum(1 for r in rows if r.get(a) is not None)
+    vals=[r.get(a) for r in rows]
+    vals=[v for v in vals if v is not None]
+    if not vals: return None
+    if f in ("SUM","AVG"):
+        for v in vals: require_num(v)
+        s=sum(vals)  # careful: sum of floats fine; mixed int/float fine
+        if f=="SUM": return s
+        return s/len(vals)
+    # MIN/MAX
+    if all(is_num(v) for v in vals): return min(vals) / max
+    if all(isinstance(v,str) for v in vals): return min/max
+    raise QueryError(...)
+```
+
+Hmm — MIN/MAX with bool? treat as error if mixed; all bool same type → allow? `all(is_num)` false, `all(str)` false → error. Fine.
+
+sum(vals) with ints → int; with floats → float. AVG → float division. ✓.
+
+Wait — SUM/AVG over rows where some values non-numeric → QueryError. But should SUM ignore... no, type error. ✓.
+
+Now — potential issue: `r.get(a)` where row is dict. Assume rows are dicts. What if a "row" isn't a dict? Spec guarantees. Use .get; if row lacks .get → AttributeError not QueryError. Acceptable per spec, but maybe guard: `isinstance(r,dict)`? Skip.
+
+Now output names for select items and duplicate check:
+
+```
+names=[]
+for (expr,alias) in items:
+    if alias is not None: name=alias
+    elif isinstance(expr,Col): name=expr.name
+    elif isinstance(expr,Agg): name=f"{expr.func}({expr.arg})"
+    else: raise QueryError("expression must have AS alias")
+    if name in seen: raise QueryError("duplicate")
+```
+
+Note: `COUNT(*)` arg is "*" → "COUNT(*)". Column arg → as written. ✓.
+
+Hmm wait: default agg name uses uppercase func — I store func upper in Agg node (parser uppercases). ✓.
+
+Grouped column check for select exprs: walk_no_agg each expr; Col names must be in group set. But wait — should this check also apply when expr is e.g. `dept` in select with GROUP BY dept ✓.
+
+Also HAVING columns check (outside aggs) ∈ group set.
+
+ORDER BY check: for each (e,d): if isinstance(e,Col): if e.name in output_names → ok; elif grouped → must be in group set; else ok. Else (non-Col): walk_no_agg cols → grouped → must be in group set. Also for distinct: require Col in output_names regardless.
+
+Also DISTINCT with star? `SELECT DISTINCT *` — fine, non-grouped.
+
+Now let me think about `COUNT(*)` in a query that also has other things... fine.
+
+Now one more consideration: aggregates in ORDER BY of non-grouped? impossible. In WHERE → error. In GROUP BY? parser only takes names. ✓.
+
+Also: "聚合不允许出现在 WHERE 中" ✓.
+
+Now let me also double check: "若查询包含 GROUP BY，或 SELECT/HAVING/ORDER BY 中出现聚合，或出现 HAVING，则查询为分组查询。" ✓ matches grouped determination.
+
+Now, empty result edge: non-grouped with WHERE false → [] ✓.
+
+Now ORDER BY stability: use sort with cmp; stable. ✓.
+
+Now check the smoke test 2nd assert: execute("SELECT id FROM t WHERE x IS NULL", T) → rows: id1 x=10 → 10 is None? no. id3 x None → True → {"id":3} ✓.
+
+First assert: grouped. Select items: dept (Col) → name "dept" (in group set ✓), COUNT(*) AS n, SUM(x) AS s. Groups: a→[r1,r2], b→[r3]. Wait — group key "a": (row.get("dept"),) = ("a",). ✓. Order by dept: Col dept in output_names ✓ → values "a","b" → sorted. Output rows: {"dept":"a","n":2,"s":30}, {"dept":"b","n":1,"s":None} ✓ (SUM over [10,20]=30; over [None]=None ✓; COUNT(*) b=1 ✓).
+
+Now more edge considerations:
+
+- `SELECT * FROM t` — all_cols from rows: iterate rows in order, keys first-seen. For grouped → error. Non-grouped ✓.
+
+- Alias equal to column name: `SELECT x AS x` fine.
+
+- Duplicate output check includes star? star has no names... duplicates impossible with single star. ✓.
+
+- What about `SELECT a AS b, b AS a`? names b, a → no duplicate. Fine.
+
+Now — potential subtle issue: in grouped query, SELECT column must be in GROUP BY. What about select expression `x+1` with x grouped → ok, needs alias. Check cols of expr (walk_no_agg) ∈ group set ✓.
+
+- HAVING referencing column not in group by → error ✓.
+
+- ORDER BY in grouped with alias: handled.
+
+Now, DISTINCT + ORDER BY check happens at planning: if distinct and not (isinstance(e,Col) and e.name in output_names) → QueryError.
+
+Now think about `ORDER BY` with DESC and NULL last: comparator handles None last regardless of direction ✓.
+
+Mixed types in sort → QueryError ✓.
+
+Now, one more: "LIMIT nonneg_int" — must be integer token. `LIMIT 3` ✓. `LIMIT 3.0` → NUM float → QueryError ✓.
+
+Also "不支持不带 LIMIT 的 OFFSET" ✓ (OFFSET only parsed after LIMIT).
+
+Trailing semicolon ✓. Multiple semicolons → after first ';' expect END → second ';' → error ✓.
+
+Now, are there issues with keyword tokens used as column names? e.g. column named "x" fine. Column named "select" → tokenized as KW → expect_name fails → QueryError. Acceptable.
+
+Numbers as column names? no.
+
+Now, about `parse_postfix` when e is followed by ',' etc. → returns e, caller handles.
+
+One more parser check: in select list, after expr, `AS` alias. What if expr followed by ',' → next item. What if expr followed by KW (not AS) → error at FROM/... e.g. `SELECT a b FROM t` → after a, next KW? 'b' is NAME not keyword... NAME 'b' → not ',' → break → expect_kw FROM sees NAME 'b' → error ✓.
+
+Now `GROUP BY` list with trailing comma → expect_name fails ✓.
+
+Now let me consider `IN` with single item `x IN (1)` ✓. Empty list `x IN ()` → parse_expr fails on ')' → QueryError ✓ ("列表至少一项").
+
+`NOT IN` where NOT separated: `x NOT IN (1)` ✓. `x IN (1) AND ...` ✓.
+
+Now `LIKE` pattern: `x LIKE 'a%'` ✓. Pattern could be expression (column): `x LIKE y` — allowed by grammar (parse_expr). Fine.
+
+Now three-valued AND/OR chaining: parser builds left-assoc binary nodes; eval binary recursively — fine (depth ok).
+
+Now `NULL` literal vs keyword: KW NULL → Lit(None) in expressions ✓.
+
+Now unary minus on literal: `-1` → Un('-', Lit(1)) → eval -1 ✓. In `WHERE x = -1` ✓.
+
+Now `1 - 2` etc ✓.
+
+Division `5/2` → 2.5 float ✓. `4/2` → 2.0 float. Tests might expect 2.0? Python division. Fine.
+
+Now int/float division by zero: `x / 0` → r==0 → QueryError ✓. Also `-0.0 == 0` → error. Fine.
+
+Now `COUNT(x)` where x has None → counts non-null ✓.
+
+Now check "非法聚合" — unknown function e.g. `FOO(x)` → parser: NAME '(' → Agg("FOO","x") → planner validates func in AGG_FUNCS → QueryError ✓. `SUM(*)` → arg '*' with func SUM → planner error ✓. `COUNT(x, y)`? arg list — parser takes single arg then expect ')' sees ',' → error ✓. `SUM(1)` → arg is NUM not NAME → parser error ✓ ("聚合参数只能是 * 或单个列名"). `SUM(*)` error ✓. `COUNT()` → arg: next is ')' → error ✓. Nested `SUM(COUNT(x))` → arg NAME 'COUNT' followed by '(' → parser: after arg NAME, checks next is '(' → QueryError ✓. Wait in my parse_primary for function: arg branch: if NAME: arg=name; if next is '(' → raise. ✓.
+
+But careful: function name validation — do it in planner or parser? If in planner, `FOO(x)` parses to Agg then planner errors ✓. Also `AVG(*)` → planner error ✓. Let me validate func name in planner (keep parser agnostic). But also nested detection in parser ✓.
+
+Hmm — one subtlety: function call parse when NAME is actually a column followed by '(' in expression like `x (y)`? Not valid SQL; we treat as function call → planner unknown func → error ✓.
+
+Now, are aggregates allowed in ORDER BY with alias resolution... ✓.
+
+Let me also consider: grouped query, ORDER BY expression `COUNT(*)` → agg precomputed ✓. ORDER BY `SUM(x) + 1` → eval Bin with Agg child ✓ (walk_no_agg for col check skips Agg subtree ✓; the literal fine).
+
+Now, non-grouped query where ORDER BY expr references aggregate — impossible.
+
+Now, is it valid for non-grouped SELECT to reference... all fine.
+
+Potential issue: `SELECT COUNT(*) FROM t` — grouped, no group by, empty table → one row {"COUNT(*)": 0} ✓.
+
+Now check "无 GROUP BY 的分组查询把所有行当作一个组（即使表为空也产生一行聚合结果）" ✓.
+
+Now, HAVING with aggregate but no GROUP BY: `SELECT COUNT(*) AS n FROM t HAVING COUNT(*) > 2` → grouped ✓.
+
+Now think about evaluation env for HAVING in grouped: same env as select ✓.
+
+Now the star column order: computed from source rows:
+
+```
+cols=[]
+seen=set()
+for r in rows:
+    for k in r: 
+        if k not in seen: seen.add(k); cols.append(k)
+```
+
+Note: rows iteration order. ✓.
+
+Output row for star: `{c: row.get(c) for c in cols}` ✓.
+
+Now — potential issue with dict ordering for star output when row missing keys: insertion order = cols order ✓.
+
+Now LIMIT/OFFSET with grouped/ungrouped ✓.
+
+Let me now also handle `q.limit is None` → no limit; offset must be 0 (parser ensures offset only with limit).
+
+Now, the final slicing: `results[offset:offset+limit]` — if limit is None skip.
+
+Let me now write the full code.
+
+Also, I should double check the `parse_atom` backtracking logic carefully and write it cleanly.
+
+Let me write:
+
+```
+class Parser:
+    def __init__(self, toks):
+        self.toks = toks
+        self.i = 0
+
+    def peek_kind(self): return self.toks[self.i][0]
+    def peek_val(self): return self.toks[self.i][1]
+    def at_kw(self, w): return self.toks[self.i][0]=="KW" and self.toks[self.i][1]==w
+    def at_op(self, o): return self.toks[self.i][0]=="OP" and self.toks[self.i][1]==o
+    def advance(self): tok=self.toks[self.i]; self.i+=1; return tok
+    def expect_kw(self,w):
+        if not self.at_kw(w): raise QueryError(f"expected {w}")
+        self.advance()
+    def expect_name(self):
+        if self.toks[self.i][0]!="NAME": raise QueryError("expected identifier")
+        return self.advance()[1]
+    def expect_op(self,o):
+        if not self.at_op(o): raise QueryError(f"expected {o}")
+        self.advance()
+```
+
+parse_expr etc as above.
+
+parse_atom:
+
+```
+def parse_atom(self):
+    # try parenthesized expression with postfix, else parenthesized predicate
+    if self.at_op("("):
+        save = self.i
+        try:
+            self.advance()
+            e = self.parse_expr()
+            self.expect_op(")")
+            return self.parse_postfix(e)
+        except QueryError:
+            self.i = save
+    e = self.parse_expr()
+    return self.parse_postfix(e)
+```
+
+Wait — this doesn't include the parenthesized-predicate fallback! The try/except: if paren-expr attempt fails, we restore and fall through to `e = self.parse_expr()` which would parse `(a AND b)`... parse_expr → primary '(' → parse_expr → a → expect ')' sees AND → fail → QueryError propagates. So we need the parenthesized-predicate attempt. Let me add:
+
+```
+def parse_atom(self):
+    if self.at_op("("):
+        save = self.i
+        try:
+            self.advance()
+            e = self.parse_expr()
+            self.expect_op(")")
+            return self.parse_postfix(e)
+        except QueryError:
+            self.i = save
+        # fallback: parenthesized predicate
+        self.advance()  # '('
+        p = self.parse_pred()
+        self.expect_op(")")
+        return p
+    e = self.parse_expr()
+    return self.parse_postfix(e)
+```
+
+Trace `(a AND b) OR c`: atom sees '('. Attempt paren-expr: advance, parse_expr → a; expect ')' → AND → QueryError → restore. Fallback: advance '(', parse_pred → ... → inside parse_atom at 'a': not '(' → parse_expr a → postfix none. parse_and: sees AND → parse_atom '(' → attempt paren-expr: '(' b ')' ✓ → postfix none → b. Or... ✓. expect ')' ✓. Return pred. ✓.
+
+Trace `(a) = 1`: paren-expr attempt: '(' a ')' ✓ → postfix '= 1' → Cmp ✓.
+
+Trace `(a)`: paren-expr ✓ → postfix none → Col(a) as predicate → eval error if used as predicate. Acceptable.
+
+Trace `((a AND b))`: atom '(': paren-expr attempt: '(' → parse_expr → primary '(' → parse_expr a → expect ')' ✓ → returns a; back in parse_add: next token AND → not +/- → return a; expect ')' → sees AND → fail → restore. Fallback paren-pred: '(' → parse_pred → parse_or → parse_and → parse_not → parse_atom: at '(': paren-expr attempt: '(' → parse_expr a → expect ')' ✓ → postfix: next AND → none → return a. parse_and: AND → parse_atom '(' → attempt: '(' b ')' ✓ → b. Or ✓. expect ')' ✓ → return. Then outer parse_postfix: none → return. ✓.
+
+Now `parse_postfix` for `NOT` lookahead — need save/restore if NOT not followed by IN/LIKE. Implement with index save.
+
+Now — one more thing about parse_pred for WHERE etc. After parsing WHERE predicate, next must be GROUP/HAVING/ORDER/LIMIT/'/'END'. Leftover tokens cause errors at those points ✓.
+
+Now `expect_kw("NULL")` for IS NULL.
+
+Now writing everything. Also `functools.cmp_to_key`.
+
+One more design point: output rows must be `dict` — build with dict comprehension/insertion.
+
+Now let me also double check the grouped select column validation includes columns inside ORDER BY expressions — yes via walk_no_agg. But note ORDER BY Col matching output alias is exempted; other cols in group set.
+
+Wait, subtle: ORDER BY Col in output_names — output names include auto agg names like "COUNT(*)". A Col can't equal that (no parens). Fine.
+
+Another subtlety: DISTINCT + ORDER BY Col where Col matches output name ✓; else error even if it's a table column ✓.
+
+Now, about `HAVING` in grouped query referencing columns: must be group cols ✓.
+
+Now — what about non-grouped HAVING? HAVING implies grouped, so fine.
+
+What about GROUP BY with aggregate in select and columns not in group by → error ✓.
+
+Now, one question: in grouped query, can SELECT contain a column that's also an alias of another item? Not relevant.
+
+Let me also handle `tables` not containing table → QueryError ✓. Also query with table name case-sensitive ✓ (exact match).
+
+Now potential recursion depth for long chains — fine.
+
+Let me also think about `execute` signature: `tables: dict[str, list[dict]]`. Use tables.get? `if table not in tables: raise`. Then rows = tables[table]. If rows not a list — assume.
+
+Also each row dict — `row.get(name)`.
+
+Edge: `SELECT * FROM t` where t empty → cols=[] → results [] ✓ ("空表 SELECT * 返回 []").
+
+Now — what about `SELECT COUNT(*) FROM empty_table` → grouped, glist=[[]]... wait no group by → glist=[rows]=[] → one group with rep None, aggs COUNT→0 → output {"COUNT(*)":0} ✓.
+
+Now let me write the comparator for sort:
+
+```
+def sort_cmp(keys):  # keys: list of (index, desc)
+    def cmp(a, b):
+        for idx, desc in keys:
+            va = a[idx]; vb = b[idx]
+            if va is None and vb is None: continue
+            if va is None: return -1
+            if vb is None: return 1
+            if is_num(va) and is_num(vb):
+                c = (va > vb) - (va < vb)
+            elif isinstance(va, str) and isinstance(vb, str):
+                c = (va > vb) - (va < vb)
+            else:
+                raise QueryError("cannot compare ...")
+            if c != 0:
+                return -c if desc else c
+        return 0
+    return cmp
+```
+
+Only sort if order keys exist.
+
+Now, one thing: sort values tuple length = number of order keys.
+
+Now DISTINCT key: tuple(out.values()) — but out includes all select columns in order ✓.
+
+Now let me also double check: for `SELECT *` the out dict values — star rows. DISTINCT on star rows ✓ (non-grouped only).
+
+Now write the full file.
+
+Also handle: `Agg` default name when arg is column: f"{func}({arg})" e.g. "SUM(salary)" ✓.
+
+Let me also make sure `eval_expr` for Agg uses env.aggs — for non-grouped there are no aggs (planner would've... wait, could an agg appear in a non-grouped context? Any agg → grouped. So non-grouped eval never hits Agg). ✓. But defensive: raise QueryError if missing key.
+
+Now about the `InN` items evaluation with `eq3`:
+
+```
+def eq3(l, r):
+    if l is None or r is None: return None
+    if is_num(l) and is_num(r): return l == r
+    if isinstance(l, str) and isinstance(r, str): return l == r
+    if type(l) is type(r) and not isinstance(l, bool) is ... 
+```
+
+Simplify: 
+
+```
+def values_equal(l, r):
+    if is_num(l) and is_num(r): return l == r
+    if isinstance(l, str) and isinstance(r, str): return l == r
+    if type(l) is type(r): return bool(l == r)
+    return False
+```
+
+Note bool vs bool: type same → l==r. bool vs num → different types → False ✓. But wait `type(True) is type(1)`? No, bool vs int differ ✓.
+
+For eval_cmp "=" / "!=":
+
+```
+eq = values_equal(l, r)
+return eq if op == "=" else (not eq)
+```
+
+Ordering cmp:
+
+```
+def cmp_order(l, r):  # returns -1/0/1 or raises
+    if is_num(l) and is_num(r): pass
+    elif isinstance(l,str) and isinstance(r,str): pass
+    else: raise QueryError("cannot order-compare different types")
+    return (l > r) - (l < r)
+```
+
+Then map ops.
+
+Now LIKE: implement as above with re.
+
+Now — check: `x LIKE 'a%'` where x is None → None ✓. NOT LIKE None → None ✓ (spec: NOT NULL → NULL).
+
+IN with NULL v → None; NOT IN NULL → None ✓.
+
+Now let me also think: comparisons `= NULL` literal → Cmp('=', x, Lit(None)) → eval r None → None ✓.
+
+Now the full plan validation order in code:
+
+```
+def execute(query, tables):
+    toks = tokenize(query)
+    q = Parser(toks).parse_query()
+    table = q["table"]
+    if not isinstance(tables, dict) or table not in tables:
+        raise QueryError("unknown table")
+    rows = tables[table]
+    items = q["items"]  # list of (expr, alias) or None if star
+    star = q["star"]
+    ...
+```
+
+Let me store query as a dict or small class. Use dict for brevity: keys: distinct, star, items, table, where, group_by, having, order_by (list of (expr, desc)), limit, offset.
+
+Planning:
+
+```
+# gather aggregate usages
+agg_nodes = []
+def collect_aggs(node_list):
+    out=[]
+    for root in node_list:
+        for n in walk(root):
+            if isinstance(n, Agg): out.append(n)
+    return out
+
+select_exprs = [] if star else [expr for expr,_ in items]
+having_exprs = [q["having"]] if q["having"] else []
+order_roots = [e for e,_ in q["order_by"]]
+if q["where"]:
+    for n in walk(q["where"]):
+        if isinstance(n, Agg): raise QueryError("aggregate in WHERE")
+aggs = collect_aggs(select_exprs + having_exprs + order_roots)
+for a in aggs:
+    if a.func not in AGG_FUNCS: raise QueryError(...)
+    if a.arg == "*":
+        if a.func != "COUNT": raise QueryError(...)
+    # else column arg fine
+grouped = bool(q["group_by"]) or q["having"] is not None or bool(aggs)
+```
+
+Wait — parser already validates func? I said planner. Let me have parser create Agg with func uppercased, and planner validate membership and arg rules. But arg '*' with non-COUNT — parser could catch; keep in planner for single place. Actually simpler in parser: check func name there. But `COUNT(*)` arg '*' fine. Either way. I'll validate in planner.
+
+```
+if star and grouped: raise QueryError("SELECT * not allowed in grouped query")
+if not star:
+    names=[]
+    for expr, alias in items:
+        if alias is not None: name=alias
+        elif isinstance(expr, Col): name=expr.name
+        elif isinstance(expr, Agg): name = f"{expr.func}({expr.arg})"
+        else: raise QueryError("expression select item requires AS alias")
+        if name in names: raise QueryError("duplicate output column")
+        names.append(name)
+else:
+    names = None  # output names determined later
+```
+
+Wait duplicates check with list is O(n²) fine.
+
+Group checks:
+
+```
+gset = set(q["group_by"])
+def check_grouped_cols(node_list, order_alias_exempt=False, output_names=None):
+    for root in node_list:
+        for n in walk_noagg(root):
+            if isinstance(n, Col):
+                if order_alias_exempt and output_names and n.name in output_names: continue
+                if n.name not in gset: raise QueryError(...)
+```
+
+Hmm, the exemption is only for top-level ORDER BY Col (not for cols inside expressions). "排序表达式可以是 SELECT 输出别名" — the whole expression being an alias reference. If ORDER BY is `x + 1` and x is alias... no, x+1 is expression; its columns must be group cols. So exemption only when order key's top-level node is Col matching alias. Implement:
+
+```
+for e, desc in q["order_by"]:
+    if distinct:
+        if not (isinstance(e, Col) and e.name in output_names): raise QueryError
+    if isinstance(e, Col):
+        if e.name in output_names: pass
+        elif grouped and e.name not in gset: raise
+    else:
+        if grouped:
+            for n in walk_noagg(e):
+                if isinstance(n, Col) and n.name not in gset: raise
+```
+
+But careful: for grouped, output_names might be None (star → but star+grouped is error, so if grouped, output_names known). ✓.
+
+For non-grouped + distinct: order Col must be in output_names ✓ (check above applies regardless of grouped).
+
+Wait, the distinct check applies also when not grouped. And for non-distinct non-grouped, order Col not in outputs → table column, fine.
+
+Also for select/having grouped col checks:
+
+```
+if grouped:
+    for root in select_exprs + having_exprs:
+        for n in walk_noagg(root):
+            if isinstance(n, Col) and n.name not in gset: raise
+```
+
+Also group_by names themselves — duplicates allowed.
+
+Now execution:
+
+```
+results = []  # (out_dict, sort_tuple)
+if grouped:
+    if q["group_by"]:
+        groups = OrderedDict()
+        for r in rows:
+            key = tuple(r.get(c) for c in q["group_by"])
+            groups.setdefault(key, []).append(r)
+        glist = list(groups.values())
+    else:
+        glist = [rows]
+    agg_specs = {(a.func, a.arg) for a in aggs}
+    for grp in glist:
+        rep = grp[0] if grp else None
+        aggs_vals = {}
+        for (f, arg) in agg_specs:
+            aggs_vals[(f, arg)] = compute_agg(f, arg, grp)
+        env = Env(rep, aggs_vals)
+        if q["having"] is not None:
+            if eval_pred(q["having"], env) is not True: continue
+        out = {}
+        for expr, name in zip(select_exprs, names):
+            out[name] = eval_expr(expr, env)
+        sv = []
+        for e, desc in q["order_by"]:
+            if isinstance(e, Col) and e.name in out:  # output_names
+                sv.append(out[e.name])
+            else:
+                sv.append(eval_expr(e, env))
+        results.append((out, tuple(sv)))
+else:
+    # star columns
+    if star:
+        cols=[]; seen=set()
+        for r in rows:
+            for k in r:
+                if k not in seen: seen.add(k); cols.append(k)
+    for r in rows:
+        env = Env(r, {})
+        if q["where"] is not None and eval_pred(q["where"], env) is not True: continue
+        if star:
+            out = {c: r.get(c) for c in cols}
+        else:
+            out = {}
+            for expr, name in zip(select_exprs, names):
+                out[name] = eval_expr(expr, env)
+        sv = []
+        for e, desc in q["order_by"]:
+            if isinstance(e, Col) and e.name in out:
+                sv.append(out[e.name])
+            else:
+                sv.append(eval_expr(e, env))
+        results.append((out, tuple(sv)))
+```
+
+Wait — for non-grouped, `e.name in out` — out contains all output names ✓. But alias priority: "别名优先" — using out[e.name] when name matches any output name. But what if ORDER BY Col matches both an output name and is a table column with different value? Alias priority says use output. Our code uses output whenever name in out ✓.
+
+Hmm — but for grouped, `e.name in out` where out is current group's outputs ✓.
+
+Then distinct dedupe, sort, limit:
+
+```
+if q["distinct"]:
+    seen=set(); res=[]
+    for out, sv in results:
+        key = tuple(out.values())
+        if key in seen: continue
+        seen.add(key); res.append((out, sv))
+    results = res
+if q["order_by"]:
+    keys = [(i, desc) for i,(e,desc) in enumerate(q["order_by"])]
+    results.sort(key=cmp_to_key(make_cmp(keys)), ...)
+```
+
+Wait make_cmp closure over keys. Then:
+
+```
+if q["limit"] is not None:
+    results = results[q["offset"]: q["offset"]+q["limit"]]
+return [out for out,_ in results]
+```
+
+Hmm wait, tuple(out.values()) as DISTINCT key — but for star, out values include all cols ✓.
+
+Now — one more check: DISTINCT with star in grouped — star+grouped is error already ✓.
+
+Potential issue: sort key tuple contains values of mixed types across rows → comparator raises QueryError ✓.
+
+Now let me consider: `ORDER BY` with DESC and NULLs — comparator puts None last regardless ✓.
+
+Now — `results.sort(key=cmp_to_key(...))` — stable ✓.
+
+Now let me write `walk` and `walk_noagg`:
+
+```
+def walk(root):
+    stack=[root]
+    while stack:
+        n=stack.pop()
+        yield n
+        stack.extend(child_nodes(n))
+
+def walk_noagg(root):
+    stack=[root]
+    while stack:
+        n=stack.pop()
+        if isinstance(n, Agg): continue
+        yield n
+        stack.extend(child_nodes(n))
+```
+
+child_nodes as above.
+
+Now — validate group_by columns? They're names; unknown columns allowed (None). Fine.
+
+One more: `HAVING` with no aggregates and no group by → grouped (due to having) → select cols must be in gset (empty) → any col → error. E.g. `SELECT x FROM t HAVING COUNT(*)>1` → select x not in group → error. Per spec ✓ (HAVING → grouped; x must be group by col; no group by → error).
+
+Now think about `Agg` inside `Cmp` in HAVING ✓ walk covers.
+
+Now `compute_agg` needs `require_num` etc.
+
+Also `Env.row` for grouped is rep row; `row.get(col)`.
+
+Potential issue: rows could be non-dict? assume dict.
+
+Now, is there a case where grouped query has star? Blocked ✓.
+
+Also: `SELECT *` with WHERE — cols from all rows, filter rows ✓.
+
+Now, about `parse_query` handling of `select_list` when items list ends: loop:
+
+```
+items=[]
+if self.at_op("*"):
+    self.advance(); star=True
+else:
+    while True:
+        e=self.parse_expr()
+        alias=None
+        if self.at_kw("AS"):
+            self.advance(); alias=self.expect_name()
+        items.append((e,alias))
+        if self.at_op(","): self.advance(); continue
+        break
+```
+
+Then expect_kw FROM. If star and followed by ',' → FROM expectation fails ✓.
+
+Now `expect_name` for alias — alias could be a string? No, NAME.
+
+Now — what about reserved words as alias: `AS x` ✓.
+
+Now tokenize: also handle `!` not followed by `=` → error ✓ (falls to single-char check; '!' not in set → QueryError).
+
+Now let me also consider integer overflow — none.
+
+Now check float literal `.5`? Not supported — tokenizer: '.' not digit → falls to operators → '.' unknown char → QueryError. Fine (spec doesn't require).
+
+Exponent `1e5`? number scan: digits '1', then 'e' not '.', so NUM 1, then NAME 'e5' → syntax error. Fine, not required.
+
+Now — one more requirement: "输出列名不可重复" ✓.
+
+Also, what about select item that is Agg with alias AND another with default same name → duplicate check ✓.
+
+Now — the `Agg` node name: func upper. But what if user writes `count(*)` → func "COUNT" → name "COUNT(*)" ✓ per spec uppercase.
+
+Now — `walk_noagg` for select exprs in grouped: for `COUNT(*)` expr → Agg → skip → no cols ✓.
+
+Now let me also double-check the "aggregate in ORDER BY makes grouped" — aggs collected from order roots ✓.
+
+Edge: order expr is Col → walk yields Col (not agg) ✓.
+
+Now — potential problem: `collect_aggs` uses walk which descends into Agg children — Agg has no children ✓.
+
+Let me now also double check parse of `HAVING COUNT(*) > 2`: parse_pred → or → and → not → atom: not '(' → parse_expr → primary NAME COUNT + '(' → Agg... wait parse_primary: NAME 'COUNT', next '(' → function parse → arg '*' → Agg("COUNT","*"). Then postfix: '>' → Cmp ✓.
+
+Now `WHERE NOT x` → Not(Col) → eval → eval_pred(Not) → eval_pred(Col)?? Cmp... Col is not predicate → "invalid predicate" error ✓.
+
+Now — `WHERE x = 1 AND y = 2 OR z = 3` → Or(And(...), ...) ✓ precedence AND over OR ✓.
+
+Now — `NULL AND FALSE = FALSE`: eval And(None, False) → False ✓ (first check any False). `NULL AND TRUE = NULL` ✓. `NULL OR TRUE = TRUE` ✓. `NULL OR FALSE = NULL` ✓.
+
+Now think about `x <> 1` ✓ op "<>" handled in tokenizer and cmp.
+
+Now — `!=` ✓.
+
+Now — LIKE with `_` and `%` ✓. Case-sensitive ✓ (no flags).
+
+Now — IN list with expressions: `x IN (1, 2)` ✓; `x IN (y, z)` columns ✓.
+
+Now — is `expr [NOT] IN (...)` requiring expr on left — parse_expr ✓.
+
+Now potential parser conflict: `x IN (1) AND ...` ✓.
+
+Now `IS NOT NULL` ✓.
+
+Now — ORDER BY `x ASC NULLS LAST`? Not supported; fine.
+
+Now — one more: "若没有 AS alias：列名表达式的输出名就是列名" ✓.
+
+Now — `SELECT 1` → Lit top-level → needs alias → QueryError ✓ per my earlier decision.
+
+Now — `SELECT 'a' AS x` ✓.
+
+Now — `SELECT NULL AS x` ✓.
+
+Now — let me consider `tables` values as list of dicts; rows iteration ✓.
+
+I think the design is complete. Let me also add a few defensive checks but keep it lean.
+
+One more thought on `compute_agg` for MIN/MAX over empty (all None) → None ✓.
+
+For SUM with mixed int/float → Python sum handles ✓.
+
+Now — `AVG` returns float; if vals all ints, s/len → float ✓.
+
+Now — `COUNT(col)` counts values not None — but what about missing column → None → not counted ✓.
+
+Now — one more subtle thing: in grouped query, `Env.rep` used for Col eval. If group's first row lacks the column → None ✓. Group key value equals rep's value for group cols ✓ (group key from same rows).
+
+Wait — but for the no-GROUP-BY grouped query with empty table, rep None; select can only have aggs (cols must be in empty gset) ✓; order by aggs ✓.
+
+Now — writing style: single file, stdlib only (re, collections.OrderedDict, functools.cmp_to_key).
+
+Let me also think about whether `ORDER BY` evaluation for grouped when order key Col matches output name — out dict from current group ✓.
+
+Now — the comparator raising QueryError mid-sort: fine.
+
+Now — `make_cmp` with keys list of (idx, desc). 
+
+Now — final check of `execute` returning list of dicts ✓.
+
+Let me now also reconsider the case: non-grouped query, ORDER BY expression referencing aggregate — impossible since agg → grouped ✓.
+
+Another: `SELECT DISTINCT dept FROM t ORDER BY dept` — dept in outputs ✓.
+
+`SELECT DISTINCT dept FROM t ORDER BY id` — id not in outputs → QueryError ✓ (distinct rule).
+
+`SELECT dept FROM t ORDER BY id` non-distinct → id table column ✓.
+
+Now — potential issue: output name matching for ORDER BY when select item is `x` (name "x") and order by `x` → uses out["x"] ✓ same value.
+
+Now let me write the final code.
+
+Also, minor: `child_nodes` for Cmp includes both sides (exprs) ✓; for InN includes items ✓ (they're exprs, could contain aggs — aggs in IN list? `x IN (COUNT(*))` — parse allows expr; walk finds agg → grouped. Is that valid? Spec doesn't forbid. Allow.)
+
+Hmm — but should aggregates be allowed inside IN list? Not specified; allow.
+
+Now — `LikeN` pattern could contain agg → allow, fine.
+
+Now — write code.
+
+```python
+import re
+from collections import OrderedDict
+from functools import cmp_to_key
+
+
+class QueryError(Exception):
+    pass
+
+
+# ---------------- Lexer ----------------
+
+_KEYWORDS = {
+    "SELECT", "DISTINCT", "FROM", "WHERE", "GROUP", "BY", "HAVING",
+    "ORDER", "ASC", "DESC", "LIMIT", "OFFSET", "AND", "OR", "NOT",
+    "IN", "LIKE", "IS", "NULL", "AS",
+}
+
+_OPS2 = {"<>", "<=", ">=", "!="}
+_OPS1 = set("=<>+-*/(),;")
+```
+
+Wait need '<' '>' too: set("=<>+-*/(),;") includes < > = + - * / ( ) , ; ✓.
+
+```
+def _tokenize(s):
+    toks = []
+    i = 0
+    n = len(s)
+    while i < n:
+        c = s[i]
+        if c.isspace():
+            i += 1
+            continue
+        if c == "'":
+            i += 1
+            buf = []
+            while True:
+                if i >= n:
+                    raise QueryError("unterminated string literal")
+                if s[i] == "'":
+                    if i + 1 < n and s[i + 1] == "'":
+                        buf.append("'")
+                        i += 2
+                        continue
+                    i += 1
+                    break
+                buf.append(s[i])
+                i += 1
+            toks.append(("STR", "".join(buf)))
+            continue
+        if c.isdigit():
+            j = i
+            while j < n and s[j].isdigit():
+                j += 1
+            isfloat = False
+            if j < n and s[j] == "." and j + 1 < n and s[j + 1].isdigit():
+                isfloat = True
+                j += 1
+                while j < n and s[j].isdigit():
+                    j += 1
+            text = s[i:j]
+            toks.append(("NUM", float(text) if isfloat else int(text)))
+            i = j
+            continue
+        if c.isalpha() or c == "_":
+            j = i
+            while j < n and (s[j].isalnum() or s[j] == "_"):
+                j += 1
+            w = s[i:j]
+            up = w.upper()
+            if up in _KEYWORDS:
+                toks.append(("KW", up))
+            else:
+                toks.append(("NAME", w))
+            i = j
+            continue
+        two = s[i:i + 
+
+Considering the limited time by the user, I have to give the solution based on the thinking directly now.
